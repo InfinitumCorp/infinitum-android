@@ -625,3 +625,28 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
+
+## Round 19 - 2026-12-04 14:33 MSK (Europe/Moscow)
+
+### Built
+- **:apps:cumulus Mail: Sent list.** The Mail tab now has a "Sent (n)" button next to Compose. It opens a read-only list of messages recorded on this device (subject and recipient), with a Back button.
+  - Sent mail never appears in the inbox, and archiving an inbox message does not touch Sent.
+  - Still no network call. The list says so on screen.
+
+### Tests
+- MailLibraryTest: 12 tests, 0 failures, 0 errors. New: sentMailStaysOutOfInboxAndIsNotAffectedByArchive.
+- DriveLibraryTest: 9 tests, unchanged and green.
+
+### Verification
+- gradlew.bat :apps:cumulus:assembleDebug :apps:cumulus:testDebugUnitTest -> BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with db install -r (no uninstall, no data clear). Launched with monkey; 0 FATAL EXCEPTION lines for com.infinitum.cumulus in the last 300 logcat lines.
+- **Visual check NOT done.** The device is still on the lock screen (isKeyguardShowing=true), so the Sent button and list were not seen on screen. Needs an unlocked device.
+
+### Not built yet (remaining, in priority order)
+1. Visual check on an unlocked device: Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list (pending from rounds 15, 17, 18).
+2. Veil: real Tor/SOCKS proxy wiring, then flip 	orRoutingActive only when verified on a device.
+3. Firmwallet, Architect, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7-13 lists).
+4. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.

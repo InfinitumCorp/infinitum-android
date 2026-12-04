@@ -36,8 +36,10 @@ import com.infinitum.core.designsystem.VerticalGap
 fun MailScreen(mail: MailLibrary) {
     // Reading the flow here makes the screen recompose when the mailbox changes.
     mail.messages.collectAsState()
+    val sent by mail.sent.collectAsState()
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var composing by rememberSaveable { mutableStateOf(false) }
+    var showingSent by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -53,6 +55,10 @@ fun MailScreen(mail: MailLibrary) {
                     notice = "Saved to Sent on this device."
                 },
                 onCancel = { composing = false },
+            )
+            showingSent -> SentList(
+                sent = sent,
+                onBack = { showingSent = false },
             )
             openId != null && mail.find(openId!!) != null -> MessageDetail(
                 message = mail.find(openId!!)!!,
@@ -74,13 +80,53 @@ fun MailScreen(mail: MailLibrary) {
                     composing = true
                     notice = null
                 },
+                onShowSent = {
+                    showingSent = true
+                    notice = null
+                },
+                sentCount = sent.size,
             )
         }
     }
 }
 
 @Composable
-private fun InboxList(mail: MailLibrary, onOpen: (String) -> Unit, onCompose: () -> Unit) {
+private fun SentList(sent: List<MailLibrary.SentMail>, onBack: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text(
+            text = if (sent.isEmpty()) "Sent. Nothing sent yet." else "Sent. ${sent.size} on this device.",
+            color = InfinitumColors.Slate,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = "Kept on this device only. Nothing is delivered to a server.",
+            color = InfinitumColors.Slate,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            items(sent, key = { "${it.sentAt}-${it.to}-${it.subject}" }) { item ->
+                InfinitumListRow(
+                    title = item.subject,
+                    subtitle = "To ${item.to}",
+                    trailing = null,
+                    modifier = Modifier,
+                )
+                InfinitumDivider()
+            }
+        }
+        VerticalGap(8)
+        InfinitumSecondaryButton(text = "Back", onClick = onBack)
+    }
+}
+
+@Composable
+private fun InboxList(
+    mail: MailLibrary,
+    onOpen: (String) -> Unit,
+    onCompose: () -> Unit,
+    onShowSent: () -> Unit,
+    sentCount: Int,
+) {
     val inbox = mail.inbox()
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -108,8 +154,12 @@ private fun InboxList(mail: MailLibrary, onOpen: (String) -> Unit, onCompose: ()
             }
         }
         VerticalGap(8)
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             InfinitumPrimaryButton(text = "Compose", onClick = onCompose)
+            InfinitumSecondaryButton(text = "Sent ($sentCount)", onClick = onShowSent)
         }
         VerticalGap(16)
     }

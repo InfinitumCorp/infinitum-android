@@ -97,6 +97,17 @@ class MailLibraryTest {
     }
 
     @Test
+    fun sentMailStaysOutOfInboxAndIsNotAffectedByArchive() {
+        val lib = library()
+        assertTrue(lib.send("a@b.co", "Hi", "Body") is MailResult.Ok)
+        assertEquals(1, lib.sent.value.size)
+        assertEquals(listOf("new", "mid", "old"), lib.inbox().map { it.id })
+        lib.archive("new")
+        assertEquals(1, lib.sent.value.size)
+        assertEquals("a@b.co", lib.sent.value.first().to)
+    }
+
+    @Test
     fun demoMailboxHasNoMilitaryTerms() {
         val text = DemoMail.messages.joinToString(" ") { "${it.from} ${it.subject} ${it.body}" }.lowercase()
         listOf("military", "defense", "odin", "aether", "e(o)n", "argus", "daemon").forEach {
