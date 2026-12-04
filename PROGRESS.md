@@ -1768,3 +1768,34 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 64 - 2026-12-05 00:05 MSK (Europe/Moscow)
+
+### Built
+- **core:a11y: offline WCAG 2.x colour contrast checks (new module).** `Contrast.ratio`, `relativeLuminance` and `report` return the contrast ratio and AA / AAA pass flags for normal and large text.
+  - Takes opaque packed ARGB colours. A translucent colour is refused with an error, never guessed (fail closed).
+  - Pure Kotlin: no Android, clock, network or state.
+- Useful for checking Infinitum's palette before a new screen ships: black ink on white passes AAA (21:1); the Accent blue #2454DD passes AA normal (about 6.2:1) but not AAA.
+- `core:a11y` was added to `settings.gradle.kts` only. No app imports it yet.
+- No UI, screen, colour, copy, manifest or navigation changed.
+
+### Tests
+- `ContrastTest.kt`: 12 JVM tests (black on white 21:1, identical colours 1:1, order independence, exact luminance of white and black, #767676 passes AA normal, #777777 just misses, about 3:1 grey passes large text only, ink passes AAA, accent passes AA but not AAA, slate and danger pass AA, translucent colour refused, WCAG threshold constants).
+- `gradlew.bat --offline :core:a11y:testDebugUnitTest` -> BUILD SUCCESSFUL, 12 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Accessibility 0.x (internal): colour contrast is checked against WCAG AA and AAA rules when new screens are designed. Runs on the device only.
+
+### Needs William's decision
+- Whether the design system should fail the build when a text colour falls below AA normal (a CI gate). This changes how the team works, so it is not wired.
+
+### Not built yet
+- Same list as Round 63 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `SessionLock` into app lifecycle, plus wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch`, `ConsentLedger`, `ByteSizeFormat` / `RelativeTime` / `StorageQuota`, `CsvExport` and `Contrast` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
