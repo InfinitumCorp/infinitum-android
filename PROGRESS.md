@@ -1578,3 +1578,33 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 58 - 2026-12-04 22:21 MSK (Europe/Moscow)
+
+### Built
+- **core:redact: offline PII redactor (new module).** `PiiRedactor.redact(text)` replaces card numbers (Luhn-checked, 13 to 19 digits), email addresses, IPv4 addresses and phone numbers (international `+`, Russian `8 (xxx) ...`, grouped 3-3-4) with fixed tags (`[card]`, `[email]`, `[ip]`, `[phone]`). It returns per-kind counts. Redaction is idempotent. Inputs over 64,000 characters are refused (empty text), never passed through unscanned.
+- Pure Kotlin, no network, disk, clock or Android types. Not wired into any app yet, so logs, crash messages and feedback drafts are not redacted until a decision is made.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- `PiiRedactorTest.kt`: 16 JVM tests (blank input, plain text unchanged, emails, Luhn cards and non-Luhn runs kept, Luhn helper, IPv4 and invalid octets, international, Russian and grouped phones, short digit runs kept, mixed text, idempotence, oversized input refused, input at the limit scanned).
+- Fixed in this round: the international phone pattern allowed only one separator between digits, so `+1 (202) 555-0147` was missed. It now allows up to two (`[ ().-]{0,2}`).
+- `gradlew.bat --offline :core:redact:testDebugUnitTest` -> BUILD SUCCESSFUL, 16 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Privacy redaction 0.x (internal): personal data such as card numbers, emails, IP addresses and phone numbers can be masked in text before it is shown or saved. Runs on the device only.
+
+### Needs William's decision
+- Where redaction goes first: crash reports (`CrashRecorder`), feedback drafts, or Cumulus/Spectre logs. Each one changes what is stored, so it is not wired here.
+- Whether the card-like false positives (a 13 to 19 digit timestamp that passes Luhn) are acceptable. The module accepts them to avoid missing real card numbers.
+
+### Not built yet
+- Same list as Round 57 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (needs manifest and UI decisions), wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter` and `PiiRedactor` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

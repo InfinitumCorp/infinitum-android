@@ -29,6 +29,7 @@ include(
     ":core:shortcuts",
     ":core:offline",
     ":core:deeplink",
+    ":core:redact",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
