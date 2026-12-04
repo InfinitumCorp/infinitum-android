@@ -25,4 +25,5 @@ include(
     ":core:analytics",
     ":apps:metatron",
     ":apps:scalvs",
+    ":apps:architect",
 )

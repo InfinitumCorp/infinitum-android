@@ -107,3 +107,41 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited.
+
+## Round 3 — 2026-12-04 08:47 MSK (Europe/Moscow)
+
+### Built
+- **:apps:architect** (priority 3, execution workspace companion), package `com.infinitum.architect`, redirect `com.infinitum.architect://callback`, versionCode 7 / 0.2.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Projects (progress per project), Board (stages Backlog, In progress, Review, Done; Next/Reopen; add item), Activity (newest-first log), Settings (account, issuer, analytics status, sign out).
+  - `ExecutionBoard`: pure Kotlin flow rules. An item cannot enter Done while a blocker is not Done. Blank titles and self-blocks are rejected. Successful changes only are logged.
+  - `DemoPlan`: fake projects and items only. No client or real company data.
+- **settings.gradle.kts**: registers `:apps:architect`.
+
+### Amplitude
+- Same `core:analytics` seam as scalvs: 1.37.1, US region, page views and sessions only, key from `amplitude.apiKey` gradle property, no-op when blank. Same open item: check the 1.37.1 Configuration options explicitly.
+
+### Tests
+- `ExecutionBoardTest`: 14 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:architect:assembleDebug :apps:architect:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Device 14840705AJ005129 already had an older `com.infinitum.architect` (versionCode 6). The first install was refused as a downgrade. The app was NOT uninstalled. versionCode was raised to 7 and `adb install -r` succeeded.
+- Launched with monkey (pid 22942 seen). The phone was locked behind the notification shade, so the UI was NOT visually verified. Needs a manual look on an unlocked device.
+
+### Not built yet (remaining, in priority order)
+1. Architect hardening: launcher icon, real backend behind `ExecutionBoard`, loading and error states, visual check on an unlocked device.
+2. :apps:cumulus (storage, Cumulus ID, mail).
+3. :apps:firmwallet (wallet, DEX, tokens) using core:wallet.
+4. :apps:veil (Tor-first WebView shell). NO Amplitude.
+5. :apps:fabric (messaging, voice/video UI stubs).
+6. :apps:spectre (CRM client).
+7. :apps:gnosis (exposure intelligence).
+8. :apps:eidetic (consent-first identity tools). Consent screen before any personal data. NO raw Amplitude on identity data.
+9. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+10. :apps:node (community Wi-Fi control).
+11. :apps:throne (THRONE][OS launcher and settings test components).
+12. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
