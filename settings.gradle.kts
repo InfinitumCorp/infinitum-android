@@ -31,6 +31,7 @@ include(
     ":core:deeplink",
     ":core:redact",
     ":core:search",
+    ":core:consent",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",

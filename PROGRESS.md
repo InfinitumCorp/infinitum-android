@@ -1639,3 +1639,33 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 60 - 2026-12-04 23:17 MSK (Europe/Moscow)
+
+### Built
+- **core:consent: offline consent ledger (new module).** `ConsentLedger` is an append-only record of grant and withdraw events per scope (for example `camera.capture`, `identity.face`, `gnosis.breach`). A scope that was never granted is WITHDRAWN. A grant counts only while it is the latest event for its scope and, when a policy version is given, only under that same version, so a new notice needs fresh consent. `withdrawAll` revokes every granted scope in one step and adds events only where something changed. Every operation returns a new ledger; the old one is unchanged.
+- Events for one scope cannot go back in time; scope names, policy versions and times are validated. `serialize` / `parse` use a line-based text form. Malformed, unknown-status, negative-time or out-of-order lines are skipped, and a malformed line never grants anything.
+- Pure Kotlin, no network, disk, clock or Android types. The caller passes the time in. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed. `core:consent` was added to `settings.gradle.kts` only.
+
+### Tests
+- `ConsentLedgerTest.kt`: 17 JVM tests (empty ledger, grant then withdraw, immutability, policy-version matching, new version needs fresh consent, scope isolation, out-of-order refusal, same-time allowed, invalid scope / version / time refused, `withdrawAll` touches only granted scopes, serialize round trip, malformed lines skipped, malformed input never grants, out-of-order lines skipped on parse, blank text, validators).
+- `gradlew.bat --offline :core:consent:testDebugUnitTest` -> BUILD SUCCESSFUL, 17 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Consent 0.x (internal): the app keeps a record of what the person agreed to, when, and under which notice version. A new notice version asks again. Withdrawing everything is one step. Stored on the device only.
+
+### Needs William's decision
+- Whether Eidetic, Hrvst, Node and Gnosis move their existing consent stores onto `ConsentLedger`. Their current stores work and are tested, so the change is not made here. It changes what is stored on disk.
+- Which policy version string is current for each consent scope (for example `2026-12-04`).
+
+### Not built yet
+- Same list as Round 59 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch` and `ConsentLedger` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
