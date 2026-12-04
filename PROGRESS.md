@@ -1036,3 +1036,26 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 37 - 2026-12-04 14:37 MSK (Europe/Moscow)
+
+### Built
+- **Fabric: outbox drain loop behind a transport seam (pure Kotlin, no network).** `FabricOutbox.kt` adds `fun interface FabricTransport { fun send(item): Boolean }` and `FabricOutboxDispatcher.drain(queue, transport, maxSteps)`. It takes the oldest sendable item, marks it Sending, hands it to the transport, then marks it Sent when accepted or Failed when refused. A transport that throws counts as a refusal. It stops when nothing is sendable or after `maxSteps`.
+- Still **not wired** into `FakeFabricRepository` or any screen. Nothing leaves the device, and Fabric is still not encrypted.
+
+### Tests
+- `FabricOutboxDispatcherTest`: 6 JVM tests (accepted items go out oldest first, refused item retries to MAX_ATTEMPTS then stops, throwing transport counts as refusal, a later item still sends after an earlier refusal, empty queue unchanged, maxSteps bounds the loop).
+- `gradlew.bat --offline :apps:fabric:testDebugUnitTest :apps:fabric:assembleDebug --rerun-tasks` -> BUILD SUCCESSFUL. Fabric suites: CallRules 8, AuthWiring 7, OutboxDispatcher 6, Outbox 9, Rules 8. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: a real `FabricTransport` implementation, and a reviewed end-to-end encryption design before any "secure" claim. Wire the dispatcher into the repository only after that review.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic, Gnosis, Hrvst: replace fake repositories with real backends behind the existing interfaces.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
