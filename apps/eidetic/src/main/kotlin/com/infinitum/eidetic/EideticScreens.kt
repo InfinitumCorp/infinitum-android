@@ -98,7 +98,7 @@ fun IdentityScreen(repository: EideticRepository, controller: ConsentController)
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text(text = fact.label, color = InfinitumColors.Ink)
                     Text(
-                        text = "${maskedValue(fact)}  ·  ${if (fact.verified) "verified" else "not verified"}",
+                        text = "${EideticRules.maskedFactValue(fact)}  ·  ${if (fact.verified) "verified" else "not verified"}",
                         color = InfinitumColors.Slate,
                     )
                 }
@@ -107,7 +107,3 @@ fun IdentityScreen(repository: EideticRepository, controller: ConsentController)
         }
     }
 }
-
-/** Values are shown masked on screen: emails keep the domain, other values keep the last four characters. */
-private fun maskedValue(fact: IdentityFact): String =
-    if (fact.value.contains('@')) EideticRules.maskEmail(fact.value) else EideticRules.maskTail(fact.value)

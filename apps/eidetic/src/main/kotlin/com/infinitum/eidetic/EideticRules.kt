@@ -115,4 +115,8 @@ object EideticRules {
         if (clean.length <= 4) return "****"
         return "****${clean.takeLast(4)}"
     }
+
+    /** The value a fact shows on screen: emails keep the domain, every other value keeps four characters. */
+    fun maskedFactValue(fact: IdentityFact): String =
+        if (fact.value.contains('@')) maskEmail(fact.value) else maskTail(fact.value)
 }

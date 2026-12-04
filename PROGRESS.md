@@ -1170,3 +1170,26 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 43 - 2026-12-04 18:30 MSK (Europe/Moscow)
+
+### Built
+- **Eidetic: fact masking is a tested rule.** The on-screen masking moved out of EideticScreens.kt into `EideticRules.maskedFactValue(fact)` (emails keep the domain, every other value keeps the last four characters). The Identity screen calls the rule; the screen's output is unchanged.
+- The Identity screen still shows only the demo repository. Nothing is read from the device, the network or real records.
+
+### Tests
+- New `EideticFactMaskingTest.kt`: 5 JVM tests (email masking, phone tail, short value fully hidden, every demo fact masks away from its raw value, demo fact ids unique).
+- `gradlew.bat --offline :apps:eidetic:testDebugUnitTest :apps:eidetic:assembleDebug` -> BUILD SUCCESSFUL. Eidetic suites: AuthWiring 7, ConsentController 6, FactMasking 5, Rules 9. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (the screen output is unchanged; no new screen).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: a reviewed end-to-end encryption design before any "secure" claim. Then wire the dispatcher and `FabricHttpTransport` into the repository, with a Fabric server endpoint that the user approves.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic and Hrvst: replace fake repositories with real backends behind the existing interfaces. Eidetic should also decide which identity facts a consent scope gates before the Identity screen changes. Gnosis still has no real scanner or breach index.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
