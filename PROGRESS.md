@@ -1521,3 +1521,31 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 56 - 2026-12-04 17:52 MSK (Europe/Moscow)
+
+### Built
+- **core:offline: offline retry policy (new module).** `OfflineRetryPolicy.decide(attempts, lastFailureMillis, nowMillis, online)` returns `RunNow`, `WaitUntil`, `HoldOffline` or `GiveUp` for a queued request. Backoff starts at 2 s, doubles, and is capped at 5 min. Requests give up after 8 attempts. Inconsistent state (negative attempts, failures without a timestamp) gives up rather than guessing. Clock skew (now before the last failure) runs now.
+- Pure Kotlin, no network, disk, clock or Android types. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- New `OfflineRetryPolicyTest.kt`: 11 JVM tests.
+- `gradlew.bat --offline :core:offline:testDebugUnitTest` -> BUILD SUCCESSFUL.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app, no manifest change).
+
+### Release notes
+- Offline retry 0.x (internal): queued work waits while offline and retries with capped backoff, then stops after 8 attempts. Nothing leaves the device.
+
+### Needs William's decision
+- Which queue uses this policy first (Cumulus mail sync, SCALVS approvals, or Spectre CRM sync), and where the queue is stored on disk.
+
+### Not built yet
+- Same list as Round 55 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (needs manifest and UI decisions), wiring `UpdatePolicy`, `CrashRecorder` and `ShortcutPlanner` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

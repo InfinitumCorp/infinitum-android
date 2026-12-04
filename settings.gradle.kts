@@ -27,6 +27,7 @@ include(
     ":core:updates",
     ":core:share",
     ":core:shortcuts",
+    ":core:offline",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
