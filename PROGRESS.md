@@ -1669,3 +1669,35 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 61 - 2026-12-04 23:22 MSK (Europe/Moscow)
+
+### Built
+- **core:format: offline byte-size, relative-time and storage-quota text (new module).** Pure Kotlin, no network, disk, clock or Android types. The caller passes all times in.
+  - `ByteSizeFormat.format(bytes, base)`: `512 B`, `1.5 KB`, `10 KB`, `1 MB`. `Base.BINARY` (1024 steps, storage quotas) or `Base.DECIMAL` (1000 steps, download sizes). Output uses `.` regardless of device locale. Never shows `1024 KB`: a value that rounds up moves to the next unit. Negative sizes are refused.
+  - `RelativeTime.describe(now, then)`: `just now`, `N min ago`, `N h ago`, `N d ago`, `N wk ago`, `over a month ago`. A future timestamp (clock skew) reads as `just now`.
+  - `StorageQuota.level(used, total)`: `OK` under 80 percent, `NEAR_FULL` from 80, `FULL` at 100 or more, `UNKNOWN` when the total is zero. `percentUsed` rounds down and caps at 100.
+- `core:format` was added to `settings.gradle.kts` only.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- `FormatTest.kt`: 14 JVM tests (byte units in both bases, rounding promotion, Long.MAX_VALUE, negative refusal, relative-time buckets and future timestamps, quota boundaries, percent rounding and cap).
+- `gradlew.bat --offline :core:format:testDebugUnitTest` -> BUILD SUCCESSFUL, 14 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Formatting 0.x (internal): file sizes, "time ago" labels and storage-full warnings use one consistent text on every device. Runs on the device only.
+
+### Needs William's decision
+- Where the storage warning shows first: Cumulus Drive usage bar or device storage in Throne settings. Showing it is a UI change, so it is not wired here.
+- Whether download sizes use the decimal base (matches store listings) or the binary base (matches file managers).
+
+### Not built yet
+- Same list as Round 60 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch`, `ConsentLedger` and `ByteSizeFormat` / `RelativeTime` / `StorageQuota` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

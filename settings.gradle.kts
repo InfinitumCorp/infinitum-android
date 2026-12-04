@@ -32,6 +32,7 @@ include(
     ":core:redact",
     ":core:search",
     ":core:consent",
+    ":core:format",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
