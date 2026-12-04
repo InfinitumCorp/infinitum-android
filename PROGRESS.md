@@ -218,3 +218,40 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 6 — 2026-12-04 09:08 MSK (Europe/Moscow)
+
+### Built
+- **:apps:veil** (priority 6, Tor-first browser shell on WebView), package `com.infinitum.veil`, redirect `com.infinitum.veil://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Browse (address bar, Go/Back/Reload, hardened WebView, inline start page), Privacy (Tor status, page rules, in-memory history with clear), Settings (account, issuer, "no analytics", sign out).
+  - `VeilRules`: pure Kotlin. Typed input becomes https URL or search; http is upgraded to https; file, intent, javascript, content and credential-embedded URLs refused. `isAllowedNavigation` gates every page load in the WebView client.
+  - `VeilHistory`: in-memory, newest first, bounded at 50, consecutive duplicates collapsed. Nothing written to disk.
+  - WebView hardening: JavaScript on (needed for web pages), file and content access off, geolocation off, mixed content never allowed, third-party cookies off, no multiple windows.
+
+### Honest limits
+- **Tor routing is NOT active.** `VeilRules.torRoutingActive` is false and the Privacy screen says so. No Tor proxy or Orbot is wired in, so Veil makes no Tor guarantee in this build. Do not describe it as Tor-protected.
+- No Amplitude or any analytics in this app (by rule: VEIL gets none). No camera, location, contacts or storage permissions.
+
+### Tests
+- `VeilRulesTest`: 14 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:veil:assembleDebug :apps:veil:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Not installed or launched on a device this round. Visual check and a real WebView browse test still needed.
+
+### Not built yet (remaining, in priority order)
+1. Veil: real Tor/SOCKS proxy wiring (WebView proxy via androidx.webkit ProxyController, Orbot integration), then flip `torRoutingActive` only when it is verified on a device.
+2. Firmwallet hardening: launcher icon, real chain backend behind `WalletRepository`, send flow using `checkSend`, loading and error states, visual check.
+3. Architect and Cumulus hardening (launcher icon, real backends, visual checks).
+4. :apps:fabric (messaging, voice/video UI stubs).
+5. :apps:spectre (CRM client).
+6. :apps:gnosis (exposure intelligence).
+7. :apps:eidetic (consent-first identity tools). NO raw Amplitude on identity data.
+8. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+9. :apps:node (community Wi-Fi control).
+10. :apps:throne (THRONE][OS launcher and settings test components).
+11. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

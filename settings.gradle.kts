@@ -28,4 +28,5 @@ include(
     ":apps:architect",
     ":apps:cumulus",
     ":apps:firmwallet",
+    ":apps:veil",
 )
