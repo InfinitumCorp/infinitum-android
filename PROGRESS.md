@@ -1549,3 +1549,32 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 57 - 2026-12-04 18:01 MSK (Europe/Moscow)
+
+### Built
+- **core:deeplink: offline deep link router (new module).** `DeepLinkRouter(appScheme, routes).resolve(uri)` returns `Matched(route, params)` or `Rejected(reason)`. Routes are literal segments plus `{name}` captures. Only the app's own scheme is accepted (any letter case). Whitespace, control characters, percent escapes, credentials, empty segments and `.`/`..` are refused. Captured values and query values are restricted to safe character sets, query keys are capped at 8, and links are capped at 512 characters. A fragment is dropped.
+- Pure Kotlin, no Android types, no network, no disk. Not wired into any manifest or navigation (an intent filter changes how apps open, which needs a decision).
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- New `DeepLinkRouterTest.kt`: 23 JVM tests (root, literal, trailing slash, captures, query merge, fragment, scheme case, empty and null, length cap, whitespace and control, foreign scheme, credentials, percent escapes, traversal and empty segments, unknown route, bad captured value, bad query, query cap, bad constructor scheme).
+- `gradlew.bat --offline :core:deeplink:testDebugUnitTest` -> BUILD SUCCESSFUL.
+- Apps not rebuilt this round: the only change outside the new module is one `include` line in settings.gradle.kts, and no app depends on core:deeplink yet.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Deep links 0.x (internal): links into an app's own screens are checked strictly before they open anything. Unknown routes and unsafe input are refused. Nothing leaves the device.
+
+### Needs William's decision
+- Declare each app's VIEW intent filter in its manifest and route accepted links to screens. That changes how the apps open, so it is not done here.
+- Which routes each app exposes first (for example scalvs `agents/{id}`; the Round 51 scalvs decision still stands).
+
+### Not built yet
+- Same list as Round 56 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy` and `DeepLinkRouter` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

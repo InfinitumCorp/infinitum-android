@@ -28,6 +28,7 @@ include(
     ":core:share",
     ":core:shortcuts",
     ":core:offline",
+    ":core:deeplink",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
