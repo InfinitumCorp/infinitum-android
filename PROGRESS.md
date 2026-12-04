@@ -294,3 +294,40 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 8 — 2026-12-04 09:23 MSK (Europe/Moscow)
+
+### Built
+- **:apps:spectre** (CRM client), package `com.infinitum.spectre`, redirect `com.infinitum.spectre://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Pipeline (open pipeline and won totals, leads grouped by stage, advance / Won / Lost / Reopen actions), Contacts (search by name, company or email, add-lead form with validation), Settings (account, issuer, analytics status, sign out).
+  - `SpectreRules`: pure Kotlin. Stages New → Contacted → Qualified → Proposal (open), Won / Lost (closed). Closed leads reopen only to Contacted. Money in cents (max $100,000,000.00). Email plausibility and case-insensitive duplicate check. Pipeline totals count open stages only.
+  - `SpectreRepository` + `FakeSpectreRepository`: in-memory demo leads with a StateFlow. No CRM server, nothing sent anywhere.
+  - Amplitude via the shared `core:analytics` seam: page views only, US region, no-op when the key is blank.
+- **settings.gradle.kts**: registers `:apps:spectre`.
+
+### Honest limits
+- Demo data only. Adding a lead stays on the device and is lost on process death.
+- No launcher icon yet (same as the other apps).
+
+### Tests
+- `SpectreRulesTest`: 14 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:spectre:assembleDebug :apps:spectre:testDebugUnitTest :apps:fabric:testDebugUnitTest :apps:metatron:assembleDebug` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive. No AndroidRuntime fatal in logcat.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Spectre hardening: launcher icon, real CRM backend behind `SpectreRepository`, persistence, visual check.
+2. :apps:gnosis (exposure intelligence).
+3. :apps:eidetic (consent-first identity tools). Consent screen before any personal data. NO raw Amplitude on identity data.
+4. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+5. :apps:node (community Wi-Fi control).
+6. :apps:throne (THRONE][OS launcher and settings test components).
+7. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+8. Firmwallet, Architect, Cumulus, Fabric hardening (see round 7 list).
+9. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

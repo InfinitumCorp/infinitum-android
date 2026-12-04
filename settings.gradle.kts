@@ -30,4 +30,5 @@ include(
     ":apps:firmwallet",
     ":apps:veil",
     ":apps:fabric",
+    ":apps:spectre",
 )

@@ -1,0 +1,132 @@
+package com.infinitum.spectre
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SpectreRulesTest {
+
+    private val sample = Lead("a", "Ana Lee", "Lee Works", "ana@example.com", Stage.New, 10_000)
+
+    private fun input(
+        name: String = "Ana Lee",
+        company: String = "Lee Works",
+        email: String = "new@example.com",
+        value: String = "100",
+    ) = NewLeadInput(name, company, email, value)
+
+    @Test
+    fun parsesDollarsToCents() {
+        assertEquals(120_000L, SpectreRules.parseValueCents("1200"))
+        assertEquals(120_050L, SpectreRules.parseValueCents("1200.5"))
+        assertEquals(120_050L, SpectreRules.parseValueCents("1,200.50"))
+        assertEquals(0L, SpectreRules.parseValueCents("0"))
+    }
+
+    @Test
+    fun rejectsBadValues() {
+        assertNull(SpectreRules.parseValueCents(""))
+        assertNull(SpectreRules.parseValueCents("-5"))
+        assertNull(SpectreRules.parseValueCents("1.234"))
+        assertNull(SpectreRules.parseValueCents("abc"))
+        assertNull(SpectreRules.parseValueCents("100000001"))
+    }
+
+    @Test
+    fun formatsCents() {
+        assertEquals("$1,200.50", SpectreRules.formatCents(120_050))
+    }
+
+    @Test
+    fun emailMustBePlausible() {
+        assertTrue(SpectreRules.isPlausibleEmail("a@b.co"))
+        assertFalse(SpectreRules.isPlausibleEmail("no-at-sign"))
+        assertFalse(SpectreRules.isPlausibleEmail("a b@c.com"))
+    }
+
+    @Test
+    fun duplicateEmailIsCaseInsensitive() {
+        assertTrue(SpectreRules.isDuplicateEmail(listOf(sample), "ANA@example.com"))
+        assertFalse(SpectreRules.isDuplicateEmail(listOf(sample), "anna@example.com"))
+        assertFalse(SpectreRules.isDuplicateEmail(listOf(sample), "ana@example.com", ignoreId = "a"))
+    }
+
+    @Test
+    fun validNewLeadStartsInNew() {
+        val check = SpectreRules.checkNewLead(input(), listOf(sample), newId = "n1")
+        val ok = check as LeadCheck.Ok
+        assertEquals(Stage.New, ok.draft.stage)
+        assertEquals(10_000L, ok.draft.valueCents)
+    }
+
+    @Test
+    fun blankNameCompanyAndDuplicateAreRefused() {
+        assertTrue(SpectreRules.checkNewLead(input(name = "  "), emptyList(), "x") is LeadCheck.Invalid)
+        assertTrue(SpectreRules.checkNewLead(input(company = ""), emptyList(), "x") is LeadCheck.Invalid)
+        assertTrue(SpectreRules.checkNewLead(input(email = "ana@example.com"), listOf(sample), "x") is LeadCheck.Invalid)
+    }
+
+    @Test
+    fun nextStageWalksOpenStagesOnly() {
+        assertEquals(Stage.Contacted, SpectreRules.nextStage(Stage.New))
+        assertEquals(Stage.Proposal, SpectreRules.nextStage(Stage.Qualified))
+        // Proposal has no open successor; closing as Won is an explicit action.
+        assertNull(SpectreRules.nextStage(Stage.Proposal))
+        assertNull(SpectreRules.nextStage(Stage.Won))
+        assertNull(SpectreRules.nextStage(Stage.Lost))
+    }
+
+    @Test
+    fun sameStageMoveIsRefused() {
+        val result = SpectreRules.move(sample, Stage.New)
+        assertTrue(result is MoveResult.Refused)
+    }
+
+    @Test
+    fun openLeadCanMoveOrClose() {
+        val moved = SpectreRules.move(sample, Stage.Qualified) as MoveResult.Moved
+        assertEquals(Stage.Qualified, moved.lead.stage)
+        val lost = SpectreRules.move(sample, Stage.Lost) as MoveResult.Moved
+        assertEquals(Stage.Lost, lost.lead.stage)
+    }
+
+    @Test
+    fun closedLeadOnlyReopensToContacted() {
+        val won = sample.copy(stage = Stage.Won)
+        assertTrue(SpectreRules.move(won, Stage.Proposal) is MoveResult.Refused)
+        val reopened = SpectreRules.move(won, Stage.Contacted) as MoveResult.Moved
+        assertEquals(Stage.Contacted, reopened.lead.stage)
+    }
+
+    @Test
+    fun pipelineTotalsIgnoreClosedDeals() {
+        val leads = listOf(
+            sample,
+            sample.copy(id = "b", stage = Stage.Proposal, valueCents = 5_000),
+            sample.copy(id = "c", stage = Stage.Won, valueCents = 99_000),
+            sample.copy(id = "d", stage = Stage.Lost, valueCents = 77_000),
+        )
+        assertEquals(15_000L, SpectreRules.openPipelineCents(leads))
+        assertEquals(99_000L, SpectreRules.wonCents(leads))
+    }
+
+    @Test
+    fun blankQueryMatchesAndSearchIsCaseInsensitive() {
+        assertTrue(SpectreRules.matchesQuery(sample, "  "))
+        assertTrue(SpectreRules.matchesQuery(sample, "LEE WORKS"))
+        assertTrue(SpectreRules.matchesQuery(sample, "ana@"))
+        assertFalse(SpectreRules.matchesQuery(sample, "zebra"))
+    }
+
+    @Test
+    fun displayOrderIsStageThenName() {
+        val leads = listOf(
+            sample.copy(id = "1", name = "Zed", stage = Stage.New),
+            sample.copy(id = "2", name = "Amy", stage = Stage.Proposal),
+            sample.copy(id = "3", name = "Bob", stage = Stage.New),
+        )
+        assertEquals(listOf("Bob", "Zed", "Amy"), SpectreRules.sortForDisplay(leads).map { it.name })
+    }
+}
