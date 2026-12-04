@@ -961,3 +961,28 @@ Note: the Round 29 and 30 timestamps above read later than this entry; this is t
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No dependency added without network verification.
+
+## Round 33 - 2026-12-04 13:42 MSK (Europe/Moscow)
+
+### Built
+- **androidx.webkit 1.12.1 added** to `gradle/libs.versions.toml` (`webkit` version, `androidx-webkit` library) and to `:apps:veil`. The artifact was already in the local Gradle cache, so the build ran offline.
+- **Veil: guarded Android proxy helper** `VeilTorProxy.kt`. `isSupported()` checks `WebViewFeature.PROXY_OVERRIDE`. `apply(endpoint, executor, onApplied)` sets a `ProxyController` override to the loopback HTTP tunnel from `VeilProxyEndpoint` and returns false when the feature is missing. `clear(...)` removes the override.
+- **Not called from any screen.** `VeilRules.torRoutingActive` stays `false` and the Privacy screen still says "Not active in this build". The helper is ready for the device check, not wired in.
+
+### Tests
+- `gradlew.bat --offline :apps:veil:testDebugUnitTest :apps:veil:assembleDebug` -> BUILD SUCCESSFUL (existing Veil JVM suites, 0 failures).
+
+### Verification (device 14840705AJ005129)
+- `adb install -r` of the new Veil debug APK -> Success (data kept, nothing uninstalled, no data cleared).
+- Launched Veil: process is running (pid 12803). Screenshot shows the Cumulus ID sign-in screen with "Sign in with Cumulus ID" and "Create a Cumulus ID". No AndroidRuntime FATAL lines in the recent logcat.
+- Not verified: that traffic actually goes through Orbot. Orbot is not part of this round, so no routing check was done.
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes. Signing in is needed to reach the Browse tab, and no Cumulus ID account was created or used this round.
+2. Visual check of the new launcher icons on the home screen (Node and Metatron).
+3. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists). Eidetic, Hrvst and Gnosis still run on fake repositories.
+5. Confirm or register `throne-android` as a Cumulus ID client, then set Throne's client id (see Round 31 Findings).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
