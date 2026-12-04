@@ -934,3 +934,30 @@ Note: the Round 29 and 30 timestamps above read later than this entry; this is t
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 32 - 2026-12-04 13:22 MSK (Europe/Moscow)
+
+### Built
+- **Veil: Tor proxy seam (policy only, no routing).** `VeilProxyPolicy.kt` (pure Kotlin): `VeilProxyEndpoint` accepts loopback hosts only (`127.0.0.1`, `localhost`) and a port 1-65535; `VeilProxyPolicy.parse` takes "host:port" and refuses schemes, credentials, paths, remote hosts and bad ports; `torRoutingReportable(endpoint, verifiedOnDevice)` is true only when an endpoint exists AND a device check has verified it. Default endpoint is Orbot's HTTP tunnel `127.0.0.1:8118`.
+- Nothing is wired into the WebView. `VeilRules.torRoutingActive` is still `false` and the Privacy screen still says "Not active in this build".
+
+### Finding (affects the next step)
+- **WebView cannot use a SOCKS proxy.** Orbot's SOCKS port (9050) cannot be applied through WebView's proxy override. The viable route is Orbot's HTTP tunnel (8118) through `androidx.webkit` `ProxyController.setProxyOverride`.
+- `androidx.webkit` is **not in `gradle/libs.versions.toml`**. Adding it needs a dependency download, which this offline round did not do. Adding it is the next Veil step.
+
+### Tests
+- `VeilProxyPolicyTest`: 8 new JVM tests (loopback parse, localhost case, remote refused, scheme/credential/path refused, bad ports refused, Orbot default, routing needs endpoint AND device verification, app still reports Tor inactive). All pass.
+- `gradlew.bat --offline :apps:veil:testDebugUnitTest :apps:veil:assembleDebug` -> BUILD SUCCESSFUL. Veil suites: AuthWiring 7, ProxyPolicy 8, Rules 14; 0 failures.
+
+### Verification
+- No device install this round.
+
+### Not built yet (remaining, in priority order)
+1. Veil: add `androidx.webkit` to the version catalog, then apply Orbot HTTP tunnel `VeilProxyEndpoint.ORBOT_HTTP_TUNNEL` through `ProxyController` (guarded by `isFeatureSupported(PROXY_OVERRIDE)`). Flip `torRoutingActive` only after a device check shows traffic going through Orbot.
+2. Visual check of the new launcher icons on the home screen (Node and Metatron, after reinstalling the other apps with `adb install -r`).
+3. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists). Eidetic, Hrvst and Gnosis still run on fake repositories.
+5. Confirm or register `throne-android` as a Cumulus ID client, then set Throne's client id (see Round 31 Findings).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No dependency added without network verification.
