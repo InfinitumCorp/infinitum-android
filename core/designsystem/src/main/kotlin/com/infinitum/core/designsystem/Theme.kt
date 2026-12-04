@@ -27,13 +27,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Infinitum editorial light palette: paper, ink and slate, with the #2454dd blue accent.
+ * Infinitum palette: WHITE background, BLACK lettering (William, 4 Dec 2026), with the #2454dd blue accent.
  * Commercial apps use this theme; no navy anywhere (brand rule: white, black, red/blue accents).
  */
 object InfinitumColors {
-    val Paper = Color(0xFFF7F5F0)
+    val Paper = Color(0xFFFFFFFF)
     val PaperRaised = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF111214)
+    val Ink = Color(0xFF000000)
     val InkSoft = Color(0xFF2A2D33)
     val Slate = Color(0xFF5B6270)
     val SlateLine = Color(0xFFD9D6CE)
@@ -53,7 +53,7 @@ private val InfinitumLightScheme: ColorScheme = lightColorScheme(
     onBackground = InfinitumColors.Ink,
     surface = InfinitumColors.PaperRaised,
     onSurface = InfinitumColors.Ink,
-    surfaceVariant = Color(0xFFEFECE4),
+    surfaceVariant = Color(0xFFF2F2F2),
     onSurfaceVariant = InfinitumColors.Slate,
     outline = InfinitumColors.SlateLine,
     error = InfinitumColors.Danger,
