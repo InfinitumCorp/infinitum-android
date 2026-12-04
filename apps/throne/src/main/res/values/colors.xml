@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#F7F5F0</color>
-    <color name="ink">#111214</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="ink">#000000</color>
     <color name="accent">#2454DD</color>
 </resources>
