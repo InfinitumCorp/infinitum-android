@@ -1103,3 +1103,25 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 40 - 2026-12-04 17:53 MSK (Europe/Moscow)
+
+### Built
+- **Gnosis repository tests.** No app code changed. `GnosisRepositoryTest.kt` covers `FakeGnosisRepository`: seeded finding ids are unique, `setStatus` on an unknown id changes nothing, `setStatus` touches only the matching finding, an Accepted finding leaves the open queue and the score recovers by its weight, and reopening a Resolved finding returns it to the queue.
+- Gnosis still runs on the fake repository. No scanner, breach index or backend is connected, and the breach lookup stays behind `canRunBreachLookup` (consent plus sign-in).
+
+### Tests
+- `gradlew.bat --offline :apps:gnosis:testDebugUnitTest :apps:gnosis:assembleDebug` -> BUILD SUCCESSFUL. Gnosis suites: AuthWiring 7, Repository 5, Rules 10. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: a reviewed end-to-end encryption design before any "secure" claim. Then wire the dispatcher and `FabricHttpTransport` into the repository, with a Fabric server endpoint that the user approves.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic, Gnosis, Hrvst: replace fake repositories with real backends behind the existing interfaces. Gnosis still has no consent store of its own (the breach gate is a pure rule only).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
