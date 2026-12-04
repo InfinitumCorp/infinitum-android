@@ -255,3 +255,42 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 7 — 2026-12-04 12:14 MSK (Europe/Moscow)
+
+### Built
+- **:apps:fabric** (secure messaging, voice and video UI stubs), package `com.infinitum.fabric`, redirect `com.infinitum.fabric://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Chats (conversation list newest first, thread view, composer), Calls (voice and video stub state machine), Settings (account, issuer, analytics status, sign out).
+  - `FabricRules`: draft trimming, 2000-character limit, blank drafts refused. `Conversation.withOutgoing` clears unread on send.
+  - `CallRules`: Idle → Ringing → Connected → Ended. Mute works only while connected. Camera works only on a connected video call.
+  - `FakeFabricRepository`: in-memory demo conversations. Nothing is sent to a server.
+  - Amplitude via the shared `core:analytics` seam: page views only, US region, no-op when the key is blank.
+
+### Honest limits
+- **Messages are NOT encrypted end to end** and do not leave the device. The Settings screen says so. Do not describe Fabric as secure messaging in this build.
+- **Voice and video are UI stubs.** No RECORD_AUDIO or CAMERA permission is requested and nothing is captured.
+
+### Tests
+- `FabricRulesTest`: 8 tests, 0 failures.
+- `CallRulesTest`: 8 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:fabric:assembleDebug :apps:fabric:testDebugUnitTest` → BUILD SUCCESSFUL (APK: apps/fabric/build/outputs/apk/debug/fabric-debug.apk).
+- Not installed or launched on a device this round.
+
+### Not built yet (remaining, in priority order)
+1. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+2. Firmwallet hardening: launcher icon, real chain backend behind `WalletRepository`, send flow using `checkSend`, loading and error states, visual check.
+3. Architect and Cumulus hardening (launcher icon, real backends, visual checks).
+4. Fabric hardening: real transport behind `FabricRepository`, end-to-end encryption design review before any "secure" claim, real call signalling, launcher icon, device visual check.
+5. :apps:spectre (CRM client).
+6. :apps:gnosis (exposure intelligence).
+7. :apps:eidetic (consent-first identity tools). NO raw Amplitude on identity data.
+8. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+9. :apps:node (community Wi-Fi control).
+10. :apps:throne (THRONE][OS launcher and settings test components).
+11. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

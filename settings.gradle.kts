@@ -29,4 +29,5 @@ include(
     ":apps:cumulus",
     ":apps:firmwallet",
     ":apps:veil",
+    ":apps:fabric",
 )
