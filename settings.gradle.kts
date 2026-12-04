@@ -26,6 +26,7 @@ include(
     ":core:crashlog",
     ":core:updates",
     ":core:share",
+    ":core:shortcuts",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",

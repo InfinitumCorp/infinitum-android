@@ -1492,3 +1492,32 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 55 - 2026-12-04 17:47 MSK (Europe/Moscow)
+
+### Built
+- **core:shortcuts: launcher app-shortcut planner (new module).** `ShortcutPlanner.plan(candidates, appScheme)` returns the long-press shortcuts that are safe to publish: ids must match a lowercase pattern (max 64 chars), labels are cleaned (control characters become spaces, whitespace collapsed) and capped (short 10, long 25), duplicates by id keep the first entry, deep links must use the app's own scheme and contain no whitespace or control characters, and the result is ordered by rank (then input order) and capped at 4 shortcuts. A bad entry is dropped on its own and never removes the others.
+- `isSafeDeepLink` and `isValidAppScheme` are public helpers so a host can check its own links too.
+- Pure Kotlin with no Android types, no network, no disk and no UI. Not wired into any app yet (see below).
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- New `ShortcutPlannerTest.kt`: 15 JVM tests (valid pass-through, invalid app scheme, cap and rank order, duplicate ids, bad ids, id trimming, blank labels, label cleaning and caps, foreign or unsafe schemes, deep link with no path, whitespace and control characters in links, scheme case, bad entries not removing good ones, cleanLabel cut, empty input).
+- `gradlew.bat --offline :core:shortcuts:testDebugUnitTest :core:share:testDebugUnitTest` -> BUILD SUCCESSFUL. `core:shortcuts` 15 tests, 0 failures, 0 errors.
+
+### Verification
+- No device install this round (nothing wired into an app, no manifest change).
+
+### Release notes
+- App shortcuts 0.x (internal): the planner decides which long-press shortcuts an app may publish. Only the app's own deep links are accepted, at most 4 shortcuts, with cleaned and capped labels. Nothing leaves the device.
+
+### Needs William's decision
+- Publish the shortcuts from each app's manifest (`<shortcuts>` resource) or with `ShortcutManagerCompat` at startup. Both change the app's launcher behaviour, so neither is done here.
+- Which screens the shortcuts open (for example scalvs `agents` / `approvals`). The deep-link routes must exist first, and the scalvs VIEW intent filter is still awaiting the Round 51 decision.
+
+### Not built yet
+- Same list as Round 54 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (needs manifest and UI decisions), in-app update prompt wiring (waits on the manifest source decision in Round 53), wiring `CrashRecorder` (waits on Round 52 decision).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
