@@ -1608,3 +1608,34 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 59 - 2026-12-04 22:27 MSK (Europe/Moscow)
+
+Note: the brief says "Round 16"; this log continues the existing numbering from Round 58.
+
+### Built
+- **core:search: offline local search ranking (new module).** `LocalSearch.rank(query, items, limit) { text }` returns matching items, best first. Every query token must match. Word-prefix matches score above substring matches, and substring above in-order subsequence (typo-tolerant, e.g. `stg` finds `Settings`). An exact whole-text match gets a bonus. Ties keep input order. An empty query returns the first `limit` items.
+- Caps: query 128 characters and 8 tokens, candidate text 512 characters. Input is trimmed, lowercased, `ё` folded to `е`, and whitespace collapsed. Null or empty text never matches.
+- Pure Kotlin, no network, disk, clock or Android types. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- `LocalSearchTest.kt`: 18 JVM tests (normalization, null and length caps, empty query, zero limit, word-prefix ranking, case and `ё` folding, all-tokens rule, subsequence typo match, exact-match ranking, stable ties, limit, object selector, no-match scores, token cap).
+- `gradlew.bat --offline :core:search:testDebugUnitTest` -> BUILD SUCCESSFUL, 18 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Search 0.x (internal): search over lists ranks word-start matches first and tolerates small typos. Runs on the device only.
+
+### Needs William's decision
+- Which list screens get a search field first (metatron commands, spectre contacts, cumulus files). Adding a search field is a UI change, so it is not done here.
+
+### Not built yet
+- Same list as Round 58 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor` and `LocalSearch` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

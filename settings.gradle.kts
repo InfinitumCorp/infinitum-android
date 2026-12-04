@@ -30,6 +30,7 @@ include(
     ":core:offline",
     ":core:deeplink",
     ":core:redact",
+    ":core:search",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
