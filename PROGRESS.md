@@ -1371,3 +1371,33 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 51 - 2026-12-04 17:25 MSK (Europe/Moscow)
+
+### Built
+- **:apps:scalvs: pure deep-link resolver for its own tabs.** New `ScalvsDeepLinks.resolve(uri)` maps `com.infinitum.scalvs://agents|approvals|activity|assistant|settings` to the existing `Route` values. Same rules as the Metatron resolver (Round 48): scheme and host are case-insensitive, a trailing slash, query or fragment is ignored, and whitespace, control characters, embedded credentials (`user@host`), other schemes and unknown hosts are refused.
+- The Cumulus ID `callback` host and the `signin` route are deliberately not link targets, so an OAuth redirect can never open a tab.
+- Not wired into the manifest or navigation yet. The app opens exactly as before.
+- No UI, screen, color, copy or navigation changed.
+
+### Tests
+- New `ScalvsDeepLinksTest.kt`: 9 JVM tests (each tab, case rules, trailing slash/query/fragment, callback and sign-in refused, unknown and empty input, other schemes, whitespace and control characters, embedded credentials).
+- `gradlew.bat --offline :apps:scalvs:testDebugUnitTest` -> BUILD SUCCESSFUL. ScalvsDeepLinksTest 9/9, AgentFleetTest 10/10, ScalvsAuthWiringTest 7/7, 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:scalvs:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (no UI change, no manifest change).
+
+### Release notes
+- SCALVS 0.x (internal): deep-link resolver for agents, approvals, activity, assistant and settings. Not yet active in the app.
+
+### Needs William's decision
+- Add the `com.infinitum.scalvs` VIEW intent filter (non-callback) to the manifest and route the resolved tab in `ScalvsRoot`. This changes how the app opens from a link, so it is not done here.
+- Wire `OfflineCache` and `RetryPolicy` (Rounds 49-50) as carried over in those entries.
+
+### Not built yet
+- Same list as Round 50 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas for later rounds: share targets, app shortcuts, widgets, crash reporting, in-app update flow.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
