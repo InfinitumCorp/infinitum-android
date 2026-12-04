@@ -1263,3 +1263,30 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 47 - 2026-12-04 16:01 MSK (Europe/Moscow)
+
+### Built
+- **Spectre: pipeline summary rules.** `SpectreRules.stageCounts(leads)` returns a count for every stage in pipeline order (zero when empty). `SpectreRules.openLeadCount(leads)` counts leads in open stages only (Won and Lost excluded).
+- No existing screen, color, copy or navigation changed. The rules are not wired to any screen: a summary row on the Spectre pipeline would change an existing layout, so that is a UI decision for William.
+
+### Tests
+- `SpectreRulesTest.kt`: 3 new JVM tests (stage counts keep every stage in order, empty list gives all zeros, open count excludes Won and Lost).
+- `gradlew.bat --offline :apps:spectre:testDebugUnitTest :apps:spectre:assembleDebug` -> BUILD SUCCESSFUL. Spectre suites: AuthWiring 7, Rules 18. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Needs William's decision
+- Spectre pipeline screen: show `stageCounts` and `openLeadCount` as a summary. This changes an existing screen, so it is not done here.
+
+### Not built yet
+- Veil item 1 (Orbot tunnel check) still needs a device and Orbot.
+- Fabric end-to-end encryption design review before any "secure" claim.
+- Throne: register `throne-android` on Cumulus ID (Round 31 Findings).
+- Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+- Eidetic and Hrvst: real backends behind existing interfaces. Gnosis: no real scanner or breach index.
+- Wiring of Metatron `filterCommands` (Round 45), Cumulus `DriveSizeFormat` (Round 46) and Spectre `stageCounts` (this round) into existing screens, pending William's decision.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.

@@ -143,4 +143,37 @@ class SpectreRulesTest {
         )
         assertEquals(listOf("Bob", "Zed", "Amy"), SpectreRules.sortForDisplay(leads).map { it.name })
     }
+
+    @Test
+    fun stageCountsKeepsEveryStageInPipelineOrder() {
+        val leads = listOf(
+            sample.copy(id = "1", stage = Stage.New),
+            sample.copy(id = "2", stage = Stage.New),
+            sample.copy(id = "3", stage = Stage.Won),
+        )
+        val counts = SpectreRules.stageCounts(leads)
+        assertEquals(Stage.entries, counts.keys.toList())
+        assertEquals(2, counts[Stage.New])
+        assertEquals(0, counts[Stage.Qualified])
+        assertEquals(1, counts[Stage.Won])
+    }
+
+    @Test
+    fun stageCountsOfNoLeadsIsAllZero() {
+        val counts = SpectreRules.stageCounts(emptyList())
+        assertEquals(Stage.entries.size, counts.size)
+        assertTrue(counts.values.all { it == 0 })
+    }
+
+    @Test
+    fun openLeadCountExcludesWonAndLost() {
+        val leads = listOf(
+            sample.copy(id = "1", stage = Stage.Contacted),
+            sample.copy(id = "2", stage = Stage.Proposal),
+            sample.copy(id = "3", stage = Stage.Won),
+            sample.copy(id = "4", stage = Stage.Lost),
+        )
+        assertEquals(2, SpectreRules.openLeadCount(leads))
+        assertEquals(0, SpectreRules.openLeadCount(emptyList()))
+    }
 }

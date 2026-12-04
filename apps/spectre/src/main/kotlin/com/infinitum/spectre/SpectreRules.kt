@@ -172,6 +172,18 @@ object SpectreRules {
         return listOf(lead.name, lead.company, lead.email).any { it.lowercase(Locale.US).contains(q) }
     }
 
+    /**
+     * Number of leads in each stage, with every stage present (zero when empty), in pipeline order.
+     * Used for a pipeline summary; the screen is not wired to it in this round.
+     */
+    fun stageCounts(leads: List<Lead>): Map<Stage, Int> {
+        val counts = leads.groupingBy { it.stage }.eachCount()
+        return Stage.entries.associateWith { counts[it] ?: 0 }
+    }
+
+    /** Count of leads still in an open stage. Won and Lost leads are not counted. */
+    fun openLeadCount(leads: List<Lead>): Int = leads.count { it.stage.open }
+
     /** Stable display order: pipeline stage first, then name. */
     fun sortForDisplay(leads: List<Lead>): List<Lead> =
         leads.sortedWith(compareBy<Lead> { it.stage.ordinal }.thenBy { it.name.lowercase(Locale.US) })
