@@ -828,3 +828,28 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 27 - 2026-12-04 12:28 MSK (Europe/Moscow)
+
+### Built
+- **Launcher icons for 12 apps.** Every app except Throne had no `android:icon`, so each showed the Android default. Added to architect, cumulus, eidetic, fabric, firmwallet, gnosis, hrvst, metatron, node, scalvs, spectre and veil: `ic_launcher_background.xml` (paper #F7F5F0), `ic_launcher_foreground.xml` (ink bar and blue accent dot), and adaptive `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`. Manifests reference them with `android:icon` and `android:roundIcon`.
+- The mark is placeholder geometry, not a product logo. Replace it when Infinitum brand artwork is supplied.
+- Throne's existing icon was left unchanged. No Kotlin or behaviour changes.
+
+### Tests
+- `:apps:*:testDebugUnitTest` for all 12 touched modules: BUILD SUCCESSFUL (no test changes).
+
+### Verification
+- `gradlew.bat --offline` `:apps:{architect,cumulus,eidetic,fabric,firmwallet,gnosis,hrvst,metatron,node,scalvs,spectre,veil}:assembleDebug` -> BUILD SUCCESSFUL.
+- Device 14840705AJ005129: `adb install -r` of node-debug.apk and metatron-debug.apk -> Success (no uninstall, no data clear). Metatron launched and shows its Cumulus ID sign-in gate (screenshot taken).
+- **Honest limit:** the new launcher icons for Node and Metatron were not found on the home screen page that was captured. The visible apps there (Eidetic, Gnosis, HRVST, Cumulus) still show the old default icon because those builds were not reinstalled this round. Icon appearance on a launcher is therefore not yet confirmed.
+
+### Not built yet (remaining, in priority order)
+1. Visual check of the new launcher icons on the home screen (Node and Metatron, after reinstalling the other apps with `adb install -r`).
+2. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
