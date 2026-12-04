@@ -131,7 +131,11 @@ fun NearbyScreen(repository: NodeRepository, controller: NodeConsentController) 
                 }
             }
             Text(
-                text = "Demo list only. No radio scan runs in this build.",
+                text = if (visible.isEmpty()) {
+                    "No community networks found yet. Tap Rescan to scan nearby Wi-Fi."
+                } else {
+                    "Nearby Wi-Fi networks from the last scan."
+                },
                 color = InfinitumColors.Slate,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -155,6 +159,6 @@ fun NearbyScreen(repository: NodeRepository, controller: NodeConsentController) 
         OutlinedButton(
             onClick = { repository.rescan() },
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) { Text("Rescan (demo)") }
+        ) { Text("Rescan") }
     }
 }

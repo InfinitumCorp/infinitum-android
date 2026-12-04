@@ -3,12 +3,14 @@
 
     <!--
         INTERNET, for Cumulus ID sign-in. The Wi-Fi scan permissions below are requested at runtime
-        only after the person allows Nearby Wi-Fi (NodePermissions). No scan runs yet: network lists
-        are demo data and sharing is a stub. No analytics identifiers or advertising IDs are requested.
+        only after the person allows Nearby Wi-Fi (NodePermissions). A scan runs only on Rescan, after
+        consent and grant. Sharing is still a stub. No analytics identifiers or advertising IDs are requested.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- startScan() needs this normal permission; granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Android 8-12: a Wi-Fi scan needs fine location. Not requested on Android 13+. -->
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"

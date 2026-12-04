@@ -7,7 +7,7 @@ package com.infinitum.node
 enum class NodeScope(val label: String, val explanation: String) {
     NearbyWifi(
         label = "Nearby Wi-Fi",
-        explanation = "Look for community networks around you. Stub in this build: the list is demo data.",
+        explanation = "Look for community networks around you. A scan runs only when you tap Rescan, and only after Android grants the Wi-Fi scan permission.",
     ),
     ShareNetwork(
         label = "Share my network",

@@ -1,6 +1,8 @@
 package com.infinitum.node
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.net.wifi.WifiManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -11,6 +13,57 @@ interface NodeRepository {
     val sharing: StateFlow<SharingSettings>
     fun rescan()
     fun setSharing(settings: SharingSettings)
+}
+
+/** Produces raw Wi-Fi scan results. May throw SecurityException when a permission is missing. */
+interface WifiScanSource {
+    fun scan(): List<RawScan>
+}
+
+/** Scans with WifiManager. Android throttles startScan; when it refuses, the last cached results are returned. */
+class AndroidWifiScanSource(context: Context) : WifiScanSource {
+    private val wifi: WifiManager? =
+        context.applicationContext.getSystemService(WifiManager::class.java)
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    override fun scan(): List<RawScan> {
+        val manager = wifi ?: return emptyList()
+        if (!manager.isWifiEnabled) return emptyList()
+        manager.startScan()
+        return manager.scanResults.map {
+            RawScan(ssid = it.SSID, frequencyMhz = it.frequency, level = it.level, capabilities = it.capabilities)
+        }
+    }
+}
+
+/**
+ * Community networks from a real scan. A scan runs only when [mayScan] is true (Nearby Wi-Fi consent
+ * allowed and the Android permission granted); otherwise the list is cleared. Sharing is delegated.
+ */
+class WifiNodeRepository(
+    private val scanner: WifiScanSource,
+    private val mayScan: () -> Boolean,
+    private val sharingDelegate: NodeRepository,
+) : NodeRepository {
+    private val networkStore = MutableStateFlow<List<CommunityNetwork>>(emptyList())
+
+    override val networks: StateFlow<List<CommunityNetwork>> = networkStore
+    override val sharing: StateFlow<SharingSettings> = sharingDelegate.sharing
+
+    override fun rescan() {
+        networkStore.value = if (!mayScan()) {
+            emptyList()
+        } else {
+            try {
+                WifiScanRules.toNetworks(scanner.scan())
+            } catch (_: SecurityException) {
+                emptyList()
+            }
+        }
+    }
+
+    override fun setSharing(settings: SharingSettings) = sharingDelegate.setSharing(settings)
 }
 
 /**

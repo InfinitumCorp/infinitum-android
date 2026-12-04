@@ -795,3 +795,36 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed. No Cumulus ID account created or signed into.
+
+## Round 26 - 2026-12-04 MSK (Europe/Moscow)
+
+### Built
+- **:apps:node real Wi-Fi scan behind NodeRepository.** `WifiNodeRepository` replaces the demo list. `rescan()` scans only when `NodePermissions.scanReady` is true (Nearby Wi-Fi consent allowed and the Android permission granted); otherwise the list is cleared. Sharing is delegated to the existing `FakeNodeRepository`, unchanged.
+- `AndroidWifiScanSource` calls WifiManager `startScan` and reads `scanResults`. A `SecurityException` gives an empty list.
+- `WifiScanRules` (pure): band from frequency (2.4 / 5 / 6 GHz, else "Other band"), security from capability string, hidden and blank names dropped, same-name access points collapsed to the strongest.
+- Manifest adds `CHANGE_WIFI_STATE` (normal permission, needed for `startScan`).
+- Nearby screen copy: "Rescan" replaces "Rescan (demo)"; the demo-only line is gone.
+
+### Tests
+- NodeScanRulesTest: 5 tests, 0 failures.
+- WifiNodeRepositoryTest: 6 tests, 0 failures (no scan without consent, mapping, SecurityException, consent withdrawal clears list, sharing delegation).
+- NodePermissionsTest 5 and NodeRulesTest 12 still pass. Node total: 28 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:node:assembleDebug :apps:node:testDebugUnitTest --offline` -> BUILD SUCCESSFUL.
+- **Not installed or run on a device this round.** The real scan path is untested on hardware.
+
+### Honest limits
+- On Android 13+ the scan may return fewer results (location-derived data is excluded).
+- `startScan` is throttled by Android; then the last cached results are shown.
+- The launcher icon and the permission prompt visual check are still open.
+
+### Not built yet (remaining, in priority order)
+1. Node: launcher icon; visual check of the permission button and Rescan on an unlocked device.
+2. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
