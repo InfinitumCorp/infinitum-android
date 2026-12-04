@@ -1236,3 +1236,30 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 46 - 2026-12-04 15:54 MSK (Europe/Moscow)
+
+### Built
+- **Cumulus: human-readable drive sizes and quota percent.** New pure `DriveSizeFormat` object. `format(bytes)` gives short labels such as "812 KB", "3.4 MB" and "5.4 GB" using decimal units (1 KB = 1,000 bytes, matching storage plan copy). Values that would round to "1000" roll over to the next unit. Negative sizes read as 0 B. `usagePercent(used, quota)` gives a whole percent capped at 100. A zero or negative quota reads as 100%, so a broken quota never looks like free space.
+- No existing screen, color, copy or navigation changed. The helper is not wired to any screen: showing it would change existing Drive copy, so that is a UI decision for William.
+
+### Tests
+- New `DriveSizeFormatTest.kt`: 9 JVM tests (zero and negative sizes, decimal unit boundaries, roll-over at 999,999 bytes, the 5 GB quota, cap at TB, whole-percent usage, broken quota, negative usage).
+- `gradlew.bat --offline :apps:cumulus:testDebugUnitTest :apps:cumulus:assembleDebug` -> BUILD SUCCESSFUL. Cumulus suites: AuthWiring 7, DriveLibrary 9, DriveSizeFormat 9, MailLibrary 12. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Needs William's decision
+- Cumulus Drive screen: show `DriveSizeFormat.format(...)` and `usagePercent(...)` next to the storage quota. This changes an existing screen, so it is not done here.
+
+### Not built yet
+- Veil item 1 (Orbot tunnel check) still needs a device and Orbot.
+- Fabric end-to-end encryption design review before any "secure" claim.
+- Throne: register `throne-android` on Cumulus ID (Round 31 Findings).
+- Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+- Eidetic and Hrvst: real backends behind existing interfaces. Gnosis: no real scanner or breach index.
+- Wiring of Metatron `filterCommands` (Round 45) and Cumulus `DriveSizeFormat` (this round) into existing screens, pending William's decision.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
