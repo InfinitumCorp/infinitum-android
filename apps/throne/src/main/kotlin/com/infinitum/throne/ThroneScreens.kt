@@ -1,6 +1,7 @@
 package com.infinitum.throne
 
 import android.content.Intent
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.infinitum.core.designsystem.InfinitumColors
 import com.infinitum.core.designsystem.InfinitumDivider
 import com.infinitum.core.designsystem.InfinitumTopBar
@@ -37,11 +40,10 @@ fun ThroneHomeScreen(settingsStore: ThroneSettingsStore) {
     val context = LocalContext.current
     val columns = ThroneRules.gridColumns(LocalConfiguration.current.screenWidthDp)
     var settings by remember { mutableStateOf(settingsStore.load()) }
-    val installed = remember {
-        ThroneRules.catalog
-            .map { it.packageName }
-            .filter { context.packageManager.getLaunchIntentForPackage(it) != null }
-            .toSet()
+    // Re-checked on every resume so an app installed or removed in another screen shows up at once.
+    var installed by remember { mutableStateOf(installedCatalogPackages(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        installed = installedCatalogPackages(context)
     }
     val tiles = ThroneRules.visibleTiles(ThroneRules.catalog, settings)
 
@@ -155,3 +157,10 @@ fun ThroneAboutScreen(settingsStore: ThroneSettingsStore) {
         )
     }
 }
+
+/** Commercial catalog packages that have a launch intent on this device. Explicit <package> queries only. */
+private fun installedCatalogPackages(context: Context): Set<String> =
+    ThroneRules.catalog
+        .map { it.packageName }
+        .filter { context.packageManager.getLaunchIntentForPackage(it) != null }
+        .toSet()

@@ -515,3 +515,33 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 15 — 2026-12-04 13:36 MSK (Europe/Moscow)
+
+### Built
+- **:apps:throne hardening** (THRONE][OS test components, commercial only).
+  - Adaptive launcher icon: `mipmap-anydpi-v26/ic_launcher` and `ic_launcher_round` (ink crown mark with an accent stem on the Infinitum paper background). Referenced from the manifest as `android:icon` and `android:roundIcon`. Still not a HOME launcher; no HOME intent-filter was added.
+  - Installed-app check now refreshes on every ON_RESUME (`LifecycleEventEffect`), so an app installed or removed elsewhere shows up when Throne returns to the foreground. The check is one shared helper, `installedCatalogPackages`.
+- Colors `ink` and `accent` added to `res/values/colors.xml` (values taken from the design system tokens).
+
+### Honest limits
+- Launcher icon is a simple vector placeholder, not final brand art.
+- Refresh runs on resume only. It does not listen for package install/remove broadcasts.
+- No unit test was added for the resume refresh: it is Compose lifecycle wiring, not pure logic. `ThroneRules` is unchanged.
+
+### Tests
+- `ThroneRulesTest`: 8 tests, 0 failures, 0 errors (unchanged).
+
+### Verification
+- `gradlew.bat :apps:throne:assembleDebug :apps:throne:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; pid 31260 alive; 0 FATAL EXCEPTION lines for com.infinitum.throne in the last 300 logcat lines. `com.infinitum.metatron` still installed.
+- Visual check NOT done: the device was on the lock screen (PIN required), so the screen could not be inspected. Needs an unlocked device for a visual check of the sign-in and Home screens and of the new icon.
+
+### Not built yet (remaining, in priority order)
+1. Throne: visual check of sign-in and Home on an unlocked device; refresh on package install/remove broadcasts if wanted.
+2. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+3. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7–13 lists).
+4. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
