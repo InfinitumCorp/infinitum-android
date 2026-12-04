@@ -1059,3 +1059,26 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 38 - 2026-12-04 14:42 MSK (Europe/Moscow)
+
+### Built
+- **Fabric: wire format and HTTP transport seam (pure Kotlin, not wired).** `FabricWire.kt`: `encodeItem` writes an outbox item as a JSON object, `jsonString` escapes quotes, backslashes and control characters, and `isAcceptableEndpoint` accepts only https URLs with a host. `FabricHttpTransport` implements `FabricTransport` over an injected `FabricHttpPost`, counts any 2xx as accepted, and refuses to be constructed for a non-https endpoint.
+- Still **not wired** into `FakeFabricRepository`, the dispatcher, or any screen. Nothing leaves the device, and Fabric is still not encrypted. The HTTP transport must not be pointed at a real server until the end-to-end encryption design is reviewed.
+
+### Tests
+- `FabricWireTest`: 10 JVM tests (plain encoding, quote/backslash/newline escaping, control-character escaping, unicode passthrough, https acceptance, http and hostless refusal, insecure transport refused at construction, POST goes to the endpoint with the encoded body, only 2xx accepted, dispatcher retries a 503 and then sends).
+- `gradlew.bat --offline :apps:fabric:testDebugUnitTest :apps:fabric:assembleDebug` -> BUILD SUCCESSFUL. Fabric suites: CallRules 8, AuthWiring 7, OutboxDispatcher 6, Outbox 9, Rules 8, Wire 10. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: a reviewed end-to-end encryption design before any "secure" claim. Then wire the dispatcher and `FabricHttpTransport` into the repository, with a Fabric server endpoint that the user approves.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic, Gnosis, Hrvst: replace fake repositories with real backends behind the existing interfaces.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
