@@ -182,3 +182,39 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 5 — 2026-12-04 09:01 MSK (Europe/Moscow)
+
+### Built
+- **:apps:firmwallet** (priority 5, wallet, DEX, tokens), package `com.infinitum.firmwallet`, redirect `com.infinitum.firmwallet://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Wallet (demo balances from core:wallet `FakeWalletRepository`), Swap (constant-product demo quote, 0.30% fee, refuses above 5% price impact), Tokens (watchlist add/remove), Settings (account, issuer, analytics status, sign out).
+  - `WalletRules`: pure Kotlin. `quoteSwap` (refuses empty pool, bad amount, impact over 5%), `checkSend` (address format, fee must be covered), `isLikelyEvmAddress` (format only, no checksum). `TokenWatchlist`: trimmed/upper-cased, unique, max 12 chars, max 20 tokens.
+  - Demo data only. No chain calls, no signing, no keys.
+
+### Amplitude
+- Same `core:analytics` seam as the other commercial apps (1.37.1, US region, page views and sessions only, key from `amplitude.apiKey`, no-op when blank). Same open item from round 1: check the 1.37.1 Configuration options explicitly.
+
+### Tests
+- `WalletRulesTest`: 12 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:firmwallet:assembleDebug :apps:firmwallet:testDebugUnitTest :apps:scalvs:testDebugUnitTest :apps:architect:testDebugUnitTest :apps:cumulus:testDebugUnitTest :core:auth:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Not installed or launched on a device this round. Visual check still needed.
+- Fixed during the round: price impact was counting the pool fee (now measured against the post-fee input).
+
+### Not built yet (remaining, in priority order)
+1. Firmwallet hardening: launcher icon, real chain backend behind `WalletRepository`, send flow using `checkSend`, loading and error states, visual check.
+2. Architect and Cumulus hardening (launcher icon, real backends, visual checks).
+3. :apps:veil (Tor-first WebView shell). NO Amplitude.
+4. :apps:fabric (messaging, voice/video UI stubs).
+5. :apps:spectre (CRM client).
+6. :apps:gnosis (exposure intelligence).
+7. :apps:eidetic (consent-first identity tools). NO raw Amplitude on identity data.
+8. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+9. :apps:node (community Wi-Fi control).
+10. :apps:throne (THRONE][OS launcher and settings test components).
+11. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

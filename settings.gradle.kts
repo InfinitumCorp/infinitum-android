@@ -27,4 +27,5 @@ include(
     ":apps:scalvs",
     ":apps:architect",
     ":apps:cumulus",
+    ":apps:firmwallet",
 )
