@@ -1343,3 +1343,31 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app.
+
+## Round 50 - 2026-12-04 17:20 MSK (Europe/Moscow)
+
+### Built
+- **core:network: offline cache for last-known data.** New pure `OfflineCache<K, V>`: an entry is `Fresh` for `freshMillis`, `Stale` for a further `staleMillis` (so an app can show last-known data while offline and refresh when it can), then `Missing`. Least-recently-used entries are dropped at `maxEntries`. `evictExpired()` clears entries past both windows. Thread-safe, in memory only (nothing written to disk or sent anywhere). The clock is injectable for tests. A clock that goes backwards is treated as fresh rather than trusted.
+- Not wired into `HttpUrlConnectionClient` or any app yet. Existing behavior is unchanged.
+- No UI, screen, color, copy or navigation changed.
+
+### Tests
+- New `OfflineCacheTest.kt`: 13 JVM tests (missing key, fresh window, stale window served, expiry and removal, `getFresh` returning null for stale, zero stale window as plain TTL, put resets age, LRU eviction order, clock going backwards, remove and clear, `evictExpired`, constructor validation, default wall clock).
+- `gradlew.bat --offline :core:network:testDebugUnitTest` -> BUILD SUCCESSFUL. OfflineCacheTest 13 tests, RetryPolicyTest 17 tests, 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:cumulus:assembleDebug` -> BUILD SUCCESSFUL (a dependent app still compiles).
+
+### Verification
+- No device install this round (no UI change).
+
+### Release notes
+- Core networking 0.x (internal): in-memory last-known-data cache with a stale window for offline reads; not enabled in any app yet.
+
+### Needs William's decision
+- Wire `OfflineCache` into the screens that read remote data (Metatron dashboard, Spectre pipeline, Cumulus drive list). Showing stale data with an "offline" label changes existing screens, so it is not done here.
+- Wire `RetryPolicy` into `HttpUrlConnectionClient` for GET requests (carried over from Round 49).
+
+### Not built yet
+- Same list as Round 49 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
