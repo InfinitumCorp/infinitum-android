@@ -1868,3 +1868,29 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 67 - 2026-12-05 (Europe/Moscow)
+
+### Built
+- **:apps:metatron: session lock wired into the activity (behind the existing UI, no screen changed).**
+  - `MetatronActivity` owns a `core:session` `SessionLock`. It starts on every transition into the signed-in state (sign-in or unlock).
+  - Touch-down events count as user activity. Going to the background and returning are tracked with the lock's background rule.
+  - On return to the foreground, a signed-in session past the idle (5 min) or background (1 min) limit is signed out. The existing sign-in gate then shows again, so unlocking is always a fresh Cumulus ID sign-in. No PIN or passcode.
+  - Added the `:core:session` dependency to `apps/metatron/build.gradle.kts` only.
+
+### Known limit (honest)
+- The idle limit is enforced when the app returns to the foreground, not by a timer while it is already on screen. An app left open and untouched stays on screen until it is backgrounded and reopened. A foreground timer would need a UI-level decision, so it is not added.
+
+### Verification
+- `gradlew.bat --offline :apps:metatron:assembleDebug :apps:metatron:testDebugUnitTest :core:session:testDebugUnitTest` -> BUILD SUCCESSFUL.
+- No device install this round.
+
+### Release notes
+- Metatron 0.1.x (internal): the app asks for Cumulus ID sign-in again after 5 minutes in the background or on return after a long idle. Runs on the device only.
+
+### Needs William's decision
+- Whether to add a foreground idle timer (changes behaviour while the app is open, not just on return).
+- The idle and background durations (defaults 5 min and 1 min).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared.
