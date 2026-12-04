@@ -3,7 +3,6 @@ package com.infinitum.hrvst
 import android.content.Context
 import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
-import com.infinitum.core.auth.CumulusIdConfig
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
 
@@ -13,14 +12,11 @@ import com.infinitum.core.network.HttpUrlConnectionClient
  */
 class HrvstContainer(context: Context) {
 
-    val auth: CumulusIdAuth = CumulusIdAuth(
-        config = CumulusIdConfig(
-            issuer = BuildConfig.CUMULUS_ISSUER,
-            clientId = BuildConfig.CUMULUS_CLIENT_ID,
-            redirectUri = REDIRECT_URI,
-        ),
+    val auth: CumulusIdAuth = HrvstAuthWiring.create(
+        issuer = BuildConfig.CUMULUS_ISSUER,
+        clientId = BuildConfig.CUMULUS_CLIENT_ID,
         exchanger = HttpTokenExchanger(HttpUrlConnectionClient()),
-        store = AndroidSessionStore(context, prefsName = "hrvst_session"),
+        store = AndroidSessionStore(context, prefsName = HrvstAuthWiring.SESSION_PREFS),
     )
 
     val captures: CaptureRepository = FakeCaptureRepository()

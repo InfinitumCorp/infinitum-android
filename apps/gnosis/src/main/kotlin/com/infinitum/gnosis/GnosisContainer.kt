@@ -5,7 +5,6 @@ import com.infinitum.core.analytics.AmplitudeAnalytics
 import com.infinitum.core.analytics.InfinitumAnalytics
 import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
-import com.infinitum.core.auth.CumulusIdConfig
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,14 +17,11 @@ class GnosisContainer(context: Context) {
         apiKey = BuildConfig.AMPLITUDE_API_KEY,
     )
 
-    val auth: CumulusIdAuth = CumulusIdAuth(
-        config = CumulusIdConfig(
-            issuer = BuildConfig.CUMULUS_ISSUER,
-            clientId = BuildConfig.CUMULUS_CLIENT_ID,
-            redirectUri = REDIRECT_URI,
-        ),
+    val auth: CumulusIdAuth = GnosisAuthWiring.create(
+        issuer = BuildConfig.CUMULUS_ISSUER,
+        clientId = BuildConfig.CUMULUS_CLIENT_ID,
         exchanger = HttpTokenExchanger(HttpUrlConnectionClient()),
-        store = AndroidSessionStore(context, prefsName = "gnosis_session"),
+        store = AndroidSessionStore(context, prefsName = GnosisAuthWiring.SESSION_PREFS),
     )
 
     val exposure: GnosisRepository = FakeGnosisRepository()

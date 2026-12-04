@@ -904,3 +904,33 @@ Note: this round closes remaining item 5 from Round 29 (Metatron session-store w
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 31 - 2026-12-04 13:17 MSK (Europe/Moscow)
+
+Note: the Round 29 and 30 timestamps above read later than this entry; this is the clock time when the round was committed.
+
+### Built
+- **Same testable sign-in seam for the 12 remaining sign-in apps** (follow-up to Round 30). Each app now has `<App>AuthWiring` (pure Kotlin, no Android types): same issuer/client id/redirect pattern as before, the same session prefs name, and `create(...)` that builds `CumulusIdAuth`. The app's `<App>Container` calls it. Apps: architect, cumulus, eidetic, fabric, firmwallet, gnosis, hrvst, node, scalvs, spectre, throne, veil.
+- No behaviour, UI or prefs-name change. Session prefs names are pinned by tests so existing sessions survive.
+- Metatron was already done in Round 30 and is not touched.
+
+### Tests
+- `<App>AuthWiringTest` in each of the 12 apps, 7 JVM tests each (84 total): valid stored session restores signed in; expired stored session starts signed out and is not deleted; empty store starts signed out; sign-out clears the persisted session; sign-in URL uses signup hint and S256; session prefs name pinned; redirect URI pinned and equal to the container's `REDIRECT_URI`.
+- `gradlew.bat --offline :apps:{12 apps}:testDebugUnitTest`: BUILD SUCCESSFUL, 7 tests / 0 failures / 0 errors in every app's wiring test.
+- `gradlew.bat --offline :apps:{12 apps}:assembleDebug`: BUILD SUCCESSFUL.
+
+### Findings (not changed)
+- **Throne's Cumulus client id is `node-android`.** `apps/throne/build.gradle.kts` sets `CUMULUS_CLIENT_ID` to `"node-android"`, which looks like a copy-paste from Node. Throne's sign-in therefore asks Cumulus ID for the Node client. Fixing it needs a `throne-android` client registered on id.cumuluscloud.app first, so it was left as is.
+
+### Verification
+- No device install this round.
+
+### Not built yet (remaining, in priority order)
+1. Visual check of the new launcher icons on the home screen (Node and Metatron, after reinstalling the other apps with `adb install -r`).
+2. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Confirm or register `throne-android` as a Cumulus ID client, then set Throne's client id (see Findings).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.

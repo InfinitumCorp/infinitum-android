@@ -5,7 +5,6 @@ import com.infinitum.core.analytics.AmplitudeAnalytics
 import com.infinitum.core.analytics.InfinitumAnalytics
 import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
-import com.infinitum.core.auth.CumulusIdConfig
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
 
@@ -17,14 +16,11 @@ class CumulusContainer(context: Context) {
         apiKey = BuildConfig.AMPLITUDE_API_KEY,
     )
 
-    val auth: CumulusIdAuth = CumulusIdAuth(
-        config = CumulusIdConfig(
-            issuer = BuildConfig.CUMULUS_ISSUER,
-            clientId = BuildConfig.CUMULUS_CLIENT_ID,
-            redirectUri = REDIRECT_URI,
-        ),
+    val auth: CumulusIdAuth = CumulusAuthWiring.create(
+        issuer = BuildConfig.CUMULUS_ISSUER,
+        clientId = BuildConfig.CUMULUS_CLIENT_ID,
         exchanger = HttpTokenExchanger(HttpUrlConnectionClient()),
-        store = AndroidSessionStore(context, prefsName = "cumulus_session"),
+        store = AndroidSessionStore(context, prefsName = CumulusAuthWiring.SESSION_PREFS),
     )
 
     val drive: DriveLibrary = DriveLibrary()
