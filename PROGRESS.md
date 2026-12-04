@@ -986,3 +986,30 @@ Note: the Round 29 and 30 timestamps above read later than this entry; this is t
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 35 - 2026-12-04 14:15 MSK (Europe/Moscow)
+
+Note: the prompt for this round is numbered 35. Round 34 has no entry in this file, so the numbering skips it.
+
+### Built
+- **Hrvst consent controller tests committed.** `HrvstConsentControllerTest.kt` was left untracked after Round 12 and is now in commit `da48526`. It covers the consent store contract: state starts from the store without saving, `setAnswer` persists and keeps the other scopes, `revokeAll` refuses every scope and persists that, and `saveAll` treats missing scopes as refused. The controller itself was already in `HrvstRepository.kt`, so no app code changed.
+
+### Tests
+- `gradlew.bat --offline :apps:hrvst:testDebugUnitTest`: BUILD SUCCESSFUL. Hrvst suites: AuthWiring 7, ConsentController 5, Rules 11. 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:hrvst:assembleDebug`: BUILD SUCCESSFUL.
+
+### Verification (device 14840705AJ005129)
+- `adb install -r` of the new Hrvst debug APK: Success. Data kept, nothing uninstalled, no data cleared.
+- Launched with monkey. pid 14738 is alive. No FATAL EXCEPTION in recent logcat.
+- Screenshot: the Cumulus ID sign-in screen with "Sign in with Cumulus ID" and "Create a Cumulus ID". No capture or consent prompt appears before sign-in, which is correct.
+- Screenshot kept at the session scratchpad, not in the repo.
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Visual check of the new launcher icons on the home screen (Node and Metatron).
+3. Visual check on an unlocked device after a Cumulus ID sign-in for the remaining screens (see Round 31 list). Needs a test account the user approves.
+4. Fabric, Gnosis, Eidetic hardening. Eidetic, Hrvst and Gnosis still run on fake repositories.
+5. Confirm or register `throne-android` as a Cumulus ID client, then set Throne's client id (see Round 31 Findings).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
