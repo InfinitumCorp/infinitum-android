@@ -34,4 +34,18 @@ object MetatronRules {
 
     /** Status text shown on the right of a command row. */
     fun statusLabel(command: MetatronCommand): String = if (command.running) "Running" else "Paused"
+
+    /**
+     * Commands whose title or subtitle contains every word of [query] (case-insensitive).
+     * A blank query returns the whole list. Not wired to a screen yet: a search field
+     * would change the existing Commands layout, which this round does not touch.
+     */
+    fun filterCommands(commands: List<MetatronCommand>, query: String): List<MetatronCommand> {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return commands
+        return commands.filter { command ->
+            val text = "${command.title} ${command.subtitle}".lowercase()
+            words.all { text.contains(it) }
+        }
+    }
 }

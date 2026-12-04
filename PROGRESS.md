@@ -1210,3 +1210,29 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not built yet
 - Same list as Round 43, minus nothing. Veil item 1 (Orbot tunnel check) still needs a device and Orbot.
+
+## Round 45 - 2026-12-04 15:37 MSK (Europe/Moscow)
+
+### Built
+- **Metatron: command filter rule.** `MetatronRules.filterCommands(commands, query)` returns the commands whose title or subtitle contains every word of the query (case-insensitive). A blank query returns the full list. The rule is not wired to any screen yet: a search field would change the existing Commands layout, which this round does not touch. Wiring it is listed below as a UI decision for William.
+- No existing screen, color, copy or navigation changed.
+
+### Tests
+- New `MetatronCommandFilterTest.kt`: 6 JVM tests (blank query, case-insensitive title match, subtitle match, every word must match, unknown query gives empty list, filter keeps the command's own data).
+- `gradlew.bat --offline :apps:metatron:testDebugUnitTest :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL. Metatron suites: AuthWiring 7, CommandFilter 6, Rules 9. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Needs William's decision
+- Metatron Commands screen: add a search field that calls `filterCommands`. This changes an existing screen, so it is not done here.
+
+### Not built yet
+- Veil item 1 (Orbot tunnel check) still needs a device and Orbot.
+- Fabric end-to-end encryption design review before any "secure" claim.
+- Throne: register `throne-android` on Cumulus ID (Round 31 Findings).
+- Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+- Eidetic and Hrvst: real backends behind existing interfaces. Gnosis: no real scanner or breach index.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
