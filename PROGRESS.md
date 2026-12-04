@@ -1835,3 +1835,36 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 66 - 2026-12-05 00:10 MSK (Europe/Moscow)
+
+### Built
+- **core:power: offline battery and network sync policy (new module).** `PowerSyncPolicy.decide(PowerState)` returns `SyncMode.FULL`, `REDUCED` or `DEFERRED` plus a human-readable reason.
+  - Inputs: battery percent (or unknown), charging, battery saver, metered network.
+  - Charging on an unmetered network is always FULL. Battery saver off charge defers. Critical (10% or less) defers. Low (20% or less), unknown battery or metered network reduce.
+  - An out-of-range battery level (not 0..100 and not unknown) is refused and treated as unknown (fails safe to REDUCED).
+  - Pure Kotlin: no clock, network, disk or Android types. The host decides what to do with the mode.
+- `core:power` was added to `settings.gradle.kts` only. No app imports it yet.
+- No UI, screen, colour, copy, manifest or navigation changed.
+
+### Tests
+- `PowerSyncPolicyTest.kt`: 13 JVM tests (normal, charging, saver, critical, low boundaries at 10/11 and 20/21, unknown battery, invalid levels, metered, precedence rules, every decision has a reason).
+- `gradlew.bat --offline :core:power:testDebugUnitTest` -> BUILD SUCCESSFUL, 13 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Power-aware sync 0.x (internal): background sync slows or waits when the battery is low, battery saver is on or the network is metered. Runs on the device only.
+
+### Needs William's decision
+- The thresholds (10% critical, 20% low) and whether battery saver should fully defer sync. These are product choices.
+- Whether the app should wire `PowerSyncPolicy` into its background scheduler. That changes sync behaviour, so it is not wired here.
+
+### Not built yet
+- Same list as Round 65 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `SessionLock`, `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch`, `ConsentLedger`, `ByteSizeFormat` / `RelativeTime` / `StorageQuota`, `CsvExport`, `Contrast`, `SupportBundle` and `PowerSyncPolicy` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
