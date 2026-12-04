@@ -139,6 +139,12 @@ fun BoardScreen(board: ExecutionBoard) {
                                 message = (result as? BoardResult.Rejected)?.reason
                             },
                         )
+                        InfinitumSecondaryButton(
+                            text = "Remove",
+                            onClick = {
+                                message = (board.removeItem(item.id) as? BoardResult.Rejected)?.reason
+                            },
+                        )
                     }
                     InfinitumDivider()
                 }

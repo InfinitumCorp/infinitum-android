@@ -717,3 +717,28 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 23 - 2026-12-04 MSK (Europe/Moscow)
+
+### Built
+- **:apps:architect board: Remove action.** Each board row now has a "Remove" button next to Next/Reopen. It calls `ExecutionBoard.removeItem`; a refusal (other items still wait on the item) shows the dependant names in the existing red message line. A successful removal clears that message. No new rules: the refusal logic was added in round 22.
+
+### Tests
+- ExecutionBoardTest: 18 tests, 0 failures (unchanged this round; the removal rules were already covered in round 22).
+
+### Verification
+- `gradlew.bat :apps:architect:assembleDebug :apps:architect:testDebugUnitTest --offline` -> BUILD SUCCESSFUL.
+- Device 14840705AJ005129 was unlocked this round. `adb install -r` of the architect debug APK succeeded (no uninstall, no data clear). Launched with monkey; pid 6172 alive; no AndroidRuntime fatal for architect in recent logcat.
+- Screenshot shows the Cumulus ID sign-in gate ("Sign in with Cumulus ID" / "Create a Cumulus ID"). **The Board screen and the new Remove button were NOT seen on screen**: the board sits behind sign-in, and no Cumulus ID sign-in was attempted.
+
+### Honest limits
+- The Remove refusal message has not been exercised on a device. Covered only by the pure-Kotlin rule tests.
+
+### Not built yet (remaining, in priority order)
+1. Visual check on an unlocked device, after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send.
+2. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+3. Fabric, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7-13 lists).
+4. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed. No Cumulus ID account created or signed into.
