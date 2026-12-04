@@ -406,3 +406,41 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 12 — 2026-12-04 13:02 MSK (Europe/Moscow)
+
+### Built
+- **:apps:hrvst** (camera-glasses capture review), package `com.infinitum.hrvst`, redirect `com.infinitum.hrvst://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Consent first: after sign-in, the Consent screen is shown until every scope has an answer. Scopes: Glasses camera, Microphone, Location. All start OFF. Answers are saved to app-private SharedPreferences.
+  - Tabs: Review (filter All/New/Keep/Discard, Keep and Discard actions), Capture (blocked with an on-screen reason until Glasses camera is allowed; stub photo and clip buttons), Settings (per-scope switches, turn all off, account, issuer, sign out).
+  - `HrvstRules`: pure Kotlin. Capture needs Glasses camera consent. Place text is dropped unless Location is allowed. Review filters, status changes, counts, duration format.
+  - `CaptureRepository` + `FakeCaptureRepository`: in-memory demo captures. Nothing is captured, recorded, located or uploaded.
+  - No analytics at all (no Amplitude), per the rule for HRVST.
+- **settings.gradle.kts**: registers `:apps:hrvst`.
+
+### Honest limits
+- Demo captures only. No glasses, microphone or location are connected; capture buttons add stub entries in memory.
+- No OS runtime permission prompts yet (no CAMERA, RECORD_AUDIO or location permission is declared). Consent is recorded inside the app only.
+- Consent is stored, but the Capture screen does not read it from the OS yet.
+- No launcher icon yet (same as the other apps).
+- CUMULUS_CLIENT_ID is `hrvst-android`. Confirm that client is registered at id.cumuluscloud.app before real sign-in works.
+
+### Tests
+- `HrvstRulesTest`: 11 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:hrvst:assembleDebug :apps:hrvst:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive (pid 27990); no FATAL EXCEPTION for com.infinitum.hrvst in logcat.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Hrvst hardening: launcher icon, real glasses/microphone/location backends behind `CaptureRepository`, OS permission flow tied to consent, visual check.
+2. :apps:node (community Wi-Fi control).
+3. :apps:throne (THRONE][OS launcher and settings test components).
+4. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+5. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic hardening (see rounds 7–10 lists).
+6. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

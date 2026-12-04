@@ -33,4 +33,5 @@ include(
     ":apps:spectre",
     ":apps:gnosis",
     ":apps:eidetic",
+    ":apps:hrvst",
 )

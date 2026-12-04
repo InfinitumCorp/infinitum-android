@@ -1,0 +1,143 @@
+package com.infinitum.hrvst
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.infinitum.core.auth.AuthState
+import com.infinitum.core.auth.SignInScreen
+import com.infinitum.core.designsystem.InfinitumColors
+
+/**
+ * Destinations. Consent is shown right after sign-in until every scope has an answer.
+ * Capture is gated by the glasses camera scope in HrvstRules.
+ */
+enum class HrvstRoute(val path: String, val label: String) {
+    SignIn("signin", "Sign in"),
+    Consent("consent", "Consent"),
+    Review("review", "Review"),
+    Capture("capture", "Capture"),
+    Settings("settings", "Settings");
+
+    companion object {
+        val tabs = listOf(Review, Capture, Settings)
+    }
+}
+
+@Composable
+fun HrvstRoot(container: HrvstContainer) {
+    val navController = rememberNavController()
+    val authState by container.auth.state.collectAsState()
+    val answers by container.consent.answers.collectAsState()
+    val signedIn = authState is AuthState.SignedIn
+    val decided = HrvstRules.isDecided(answers)
+    val backStack by navController.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route ?: HrvstRoute.SignIn.path
+
+    val target = when {
+        !signedIn -> HrvstRoute.SignIn.path
+        !decided -> HrvstRoute.Consent.path
+        else -> HrvstRoute.Review.path
+    }
+    // Runs only when the gate changes (sign-in or consent), so normal tab taps are not overridden.
+    LaunchedEffect(target) {
+        if (current != target) {
+            navController.navigate(target) {
+                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = InfinitumColors.Paper,
+        bottomBar = {
+            if (signedIn && decided) HrvstBottomBar(navController = navController, current = current)
+        },
+    ) { padding ->
+        HrvstNavHost(
+            navController = navController,
+            container = container,
+            startPath = target,
+            padding = padding,
+        )
+    }
+}
+
+@Composable
+private fun HrvstNavHost(
+    navController: NavHostController,
+    container: HrvstContainer,
+    startPath: String,
+    padding: PaddingValues,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = startPath,
+        modifier = Modifier.fillMaxSize().padding(padding),
+    ) {
+        composable(HrvstRoute.SignIn.path) {
+            SignInScreen(
+                auth = container.auth,
+                productName = "HRVST",
+                onSignedIn = {},
+            )
+        }
+        composable(HrvstRoute.Consent.path) {
+            HrvstConsentScreen(controller = container.consent)
+        }
+        composable(HrvstRoute.Review.path) {
+            ReviewScreen(repository = container.captures)
+        }
+        composable(HrvstRoute.Capture.path) {
+            CaptureScreen(
+                repository = container.captures,
+                controller = container.consent,
+                onOpenSettings = { navController.navigate(HrvstRoute.Settings.path) },
+            )
+        }
+        composable(HrvstRoute.Settings.path) {
+            HrvstSettingsScreen(container = container)
+        }
+    }
+}
+
+@Composable
+private fun HrvstBottomBar(navController: NavHostController, current: String) {
+    NavigationBar(containerColor = InfinitumColors.PaperRaised) {
+        HrvstRoute.tabs.forEach { route ->
+            NavigationBarItem(
+                selected = current == route.path,
+                onClick = {
+                    navController.navigate(route.path) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                icon = { Text(text = route.label.first().toString()) },
+                label = { Text(text = route.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = InfinitumColors.Accent,
+                    selectedTextColor = InfinitumColors.Accent,
+                    indicatorColor = InfinitumColors.Paper,
+                ),
+            )
+        }
+    }
+}

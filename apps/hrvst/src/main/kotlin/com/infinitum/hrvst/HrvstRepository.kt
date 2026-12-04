@@ -1,0 +1,123 @@
+package com.infinitum.hrvst
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+
+/** Source of captures to review. The demo implementation keeps everything in memory on the device. */
+interface CaptureRepository {
+    val captures: StateFlow<List<Capture>>
+    fun setStatus(id: String, status: ReviewStatus)
+    fun addStubCapture(kind: CaptureKind, place: String?)
+}
+
+/** Demo captures only. Nothing comes from paired glasses, the microphone or the place service. */
+class FakeCaptureRepository : CaptureRepository {
+    private val store = MutableStateFlow(
+        listOf(
+            Capture(
+                id = "demo-1",
+                kind = CaptureKind.Clip,
+                title = "Demo clip: hallway walk",
+                capturedAt = "Demo · 09:14",
+                durationSeconds = 42,
+                place = "Demo place A",
+                status = ReviewStatus.New,
+            ),
+            Capture(
+                id = "demo-2",
+                kind = CaptureKind.Photo,
+                title = "Demo photo: whiteboard",
+                capturedAt = "Demo · 10:02",
+                durationSeconds = null,
+                place = null,
+                status = ReviewStatus.Keep,
+            ),
+            Capture(
+                id = "demo-3",
+                kind = CaptureKind.Clip,
+                title = "Demo clip: test run",
+                capturedAt = "Demo · 11:40",
+                durationSeconds = 125,
+                place = null,
+                status = ReviewStatus.Discard,
+            ),
+        ),
+    )
+
+    override val captures: StateFlow<List<Capture>> = store
+
+    override fun setStatus(id: String, status: ReviewStatus) {
+        store.update { HrvstRules.withStatus(it, id, status) }
+    }
+
+    override fun addStubCapture(kind: CaptureKind, place: String?) {
+        store.update { current ->
+            val n = current.size + 1
+            current + Capture(
+                id = "stub-$n",
+                kind = kind,
+                title = "Stub ${kind.label.lowercase()} $n",
+                capturedAt = "Stub · now",
+                durationSeconds = if (kind == CaptureKind.Clip) 10 else null,
+                place = place,
+                status = ReviewStatus.New,
+            )
+        }
+    }
+}
+
+/** Where consent answers are kept between launches. */
+interface HrvstConsentStore {
+    fun load(): HrvstAnswers
+    fun save(answers: HrvstAnswers)
+}
+
+/** Keeps consent answers in app-private SharedPreferences. Failures fall back to "not decided". */
+class SharedPrefsHrvstConsentStore(context: Context) : HrvstConsentStore {
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    override fun load(): HrvstAnswers = try {
+        CaptureScope.entries
+            .filter { prefs.contains(it.name) }
+            .associateWith { prefs.getBoolean(it.name, false) }
+    } catch (_: RuntimeException) {
+        emptyMap()
+    }
+
+    override fun save(answers: HrvstAnswers) {
+        try {
+            prefs.edit().apply {
+                answers.forEach { (scope, allowed) -> putBoolean(scope.name, allowed) }
+            }.apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the answers still hold for this process.
+        }
+    }
+
+    private companion object {
+        const val PREFS = "hrvst_consent"
+    }
+}
+
+/** Holds consent answers as state and writes every change to the store. */
+class HrvstConsentController(private val store: HrvstConsentStore) {
+    private val state = MutableStateFlow(store.load())
+    val answers: StateFlow<HrvstAnswers> = state
+
+    fun setAnswer(scope: CaptureScope, allowed: Boolean) {
+        state.update { HrvstRules.withAnswer(it, scope, allowed) }
+        store.save(state.value)
+    }
+
+    fun saveAll(draft: Map<CaptureScope, Boolean>) {
+        state.value = HrvstRules.fromDraft(draft)
+        store.save(state.value)
+    }
+
+    fun revokeAll() {
+        state.value = HrvstRules.revokeAll()
+        store.save(state.value)
+    }
+}
