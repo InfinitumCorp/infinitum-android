@@ -1082,3 +1082,24 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 39 - 2026-12-04 17:47 MSK (Europe/Moscow)
+
+### Built
+- **Eidetic consent controller tests.** `EideticConsentControllerTest.kt` covers `ConsentController` (the consent gate behind the Eidetic identity and tools screens): starts from the store without saving, undecided store starts all-off, `setAnswer` persists and keeps other scopes, `revokeAll` refuses every scope and persists that, `saveAll` replaces the whole draft and treats missing scopes as refused. No app code changed.
+
+### Tests
+- `gradlew.bat --offline :apps:eidetic:testDebugUnitTest :apps:eidetic:assembleDebug` -> BUILD SUCCESSFUL. Eidetic suites: AuthWiring 7, ConsentController 6, Rules 9. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: a reviewed end-to-end encryption design before any "secure" claim. Then wire the dispatcher and `FabricHttpTransport` into the repository, with a Fabric server endpoint that the user approves.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic, Gnosis, Hrvst: replace fake repositories with real backends behind the existing interfaces. Gnosis has no consent or outbox tests yet.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
