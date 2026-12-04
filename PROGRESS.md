@@ -569,3 +569,27 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 17 — 2026-12-04 11:02 MSK (Europe/Moscow)
+
+### Built
+- **:apps:metatron pure logic** moved into `MetatronRules.kt` (no Compose, no Android): demo command catalog, `toggleRunning` (flips only the target id, unknown id leaves the list unchanged), `actionLabel` and `statusLabel`. `MetatronCommand` moved here too.
+- `MetatronScreens.kt` now calls `MetatronRules`. The Commands tap-to-toggle keeps the same behavior (replace list, same order). Dashboard counts read `MetatronRules.demoCommands`.
+- `apps/metatron/build.gradle.kts`: adds `testImplementation(libs.junit)`.
+
+### Tests
+- `MetatronRulesTest`: 9 tests, 0 failures, 0 errors. Covers unique ids, non-blank titles, no military/defense terms in the demo catalog, toggle flips only the target, toggle twice restores the list, order kept, unknown id unchanged, labels, unique route paths, tabs exclude SignIn.
+
+### Verification
+- `gradlew.bat :apps:metatron:assembleDebug :apps:metatron:testDebugUnitTest` → BUILD SUCCESSFUL (the first compile failed on two leftover `demoCommands` references in DashboardScreen; fixed and rebuilt).
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; pid 1113; 0 FATAL EXCEPTION lines for com.infinitum.metatron in the last 300 logcat lines.
+- **Visual check NOT done.** The device is still on the lock screen (`isKeyguardShowing=true`), so the Commands toggle was not tapped on screen. Needs an unlocked device.
+
+### Not built yet (remaining, in priority order)
+1. Throne: visual check of sign-in and Home on an unlocked device.
+2. Metatron: visual check of the Commands toggle and Dashboard counts on an unlocked device. Session-store wiring still has no JVM test (`AndroidSessionStore` needs a Context; would need Robolectric or an interface seam).
+3. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+4. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7–13 lists).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.

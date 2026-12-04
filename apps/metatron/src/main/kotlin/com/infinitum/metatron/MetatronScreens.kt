@@ -43,20 +43,6 @@ import com.infinitum.core.wallet.WalletRepository
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 
-/** A command the user runs from the Metatron dashboard. Demo data only in this build. */
-data class MetatronCommand(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val running: Boolean,
-)
-
-private val demoCommands = listOf(
-    MetatronCommand("sync", "Sync workspace", "Pull the latest Cumulus Drive changes", running = true),
-    MetatronCommand("digest", "Morning digest", "Summarise mail and calendar before 09:00", running = true),
-    MetatronCommand("prices", "Price watch", "Alert when a tracked token moves 5%", running = false),
-    MetatronCommand("backup", "Nightly backup", "Snapshot notes to encrypted storage", running = false),
-)
 
 @Composable
 fun DashboardScreen(wallet: WalletRepository) {
@@ -64,7 +50,7 @@ fun DashboardScreen(wallet: WalletRepository) {
         wallet.balances().collect { value = it }
     }
     val totalUsd = holdings.sumOf { it.fiatValueUsd }
-    val running = demoCommands.count { it.running }
+    val running = MetatronRules.demoCommands.count { it.running }
 
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Dashboard")
@@ -82,7 +68,7 @@ fun DashboardScreen(wallet: WalletRepository) {
                 InfinitumMetricCard(
                     label = "Commands",
                     value = "$running running",
-                    caption = "${demoCommands.size} configured",
+                    caption = "${MetatronRules.demoCommands.size} configured",
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -109,7 +95,7 @@ fun DashboardScreen(wallet: WalletRepository) {
 
 @Composable
 fun CommandsScreen() {
-    val commands = remember { mutableStateListOf(*demoCommands.toTypedArray()) }
+    val commands = remember { mutableStateListOf(*MetatronRules.demoCommands.toTypedArray()) }
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Commands")
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
@@ -121,17 +107,18 @@ fun CommandsScreen() {
                     InfinitumListRow(
                         title = command.title,
                         subtitle = command.subtitle,
-                        trailing = if (command.running) "Running" else "Paused",
+                        trailing = MetatronRules.statusLabel(command),
                         modifier = Modifier.weight(1f),
                     )
                     Button(
                         onClick = {
-                            val index = commands.indexOfFirst { it.id == command.id }
-                            if (index >= 0) commands[index] = command.copy(running = !command.running)
+                            val updated = MetatronRules.toggleRunning(commands.toList(), command.id)
+                            commands.clear()
+                            commands.addAll(updated)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Ink),
                     ) {
-                        Text(text = if (command.running) "Pause" else "Run", color = InfinitumColors.PaperRaised)
+                        Text(text = MetatronRules.actionLabel(command), color = InfinitumColors.PaperRaised)
                     }
                 }
                 InfinitumDivider()
