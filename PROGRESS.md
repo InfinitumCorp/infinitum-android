@@ -444,3 +444,38 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 13 — 2026-12-04 10:09 MSK (Europe/Moscow)
+
+### Built
+- **:apps:node** (community Wi-Fi control), package `com.infinitum.node`, redirect `com.infinitum.node://callback`, versionCode 1 / 0.1.0, CUMULUS_CLIENT_ID `node-android`.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Consent first: after sign-in, the Consent screen is shown until both scopes have an answer. Scopes: Nearby Wi-Fi, Share my network. All start OFF. Answers saved to app-private SharedPreferences.
+  - Tabs: Nearby (community networks, strongest first; empty until Nearby Wi-Fi is allowed), Share (sharing switch refused without consent; guest slider 1-10; cap slider 1-100 Mbps; fair-share planning figure; withdrawing consent turns sharing off), Settings (per-scope switches, turn all off, account, issuer, sign out).
+  - `NodeRules`: pure Kotlin. Consent gates, clamping, fair share, signal labels, ordering.
+  - `NodeRepository` + `FakeNodeRepository`: in-memory demo networks and sharing state. No radio scan, nothing broadcast.
+  - Amplitude via the shared `core:analytics` seam: page views (route names) only, US region, no-op when the key is blank.
+- **settings.gradle.kts**: registers `:apps:node`.
+
+### Honest limits
+- Demo networks only. No Wi-Fi scanner, no network sharing backend. Sharing state lives in memory and resets when the process ends.
+- No OS runtime permission prompts (no location, Wi-Fi state or nearby-devices permission declared yet).
+- No launcher icon yet (same as the other apps).
+
+### Tests
+- `NodeRulesTest`: 10 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:node:assembleDebug :apps:node:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive (pid 28949); no FATAL EXCEPTION for com.infinitum.node in recent logcat.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Node hardening: launcher icon, real Wi-Fi scan behind `NodeRepository` tied to the Nearby Wi-Fi scope, persisted sharing settings, visual check.
+2. :apps:throne (THRONE][OS launcher and settings test components).
+3. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+4. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic, Hrvst hardening (see rounds 7–12 lists).
+5. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

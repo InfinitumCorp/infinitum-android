@@ -1,0 +1,39 @@
+package com.infinitum.node
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
+import com.infinitum.core.designsystem.InfinitumTheme
+import kotlinx.coroutines.launch
+
+class NodeActivity : ComponentActivity() {
+
+    private lateinit var container: NodeContainer
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        container = NodeContainer(this)
+        setContent {
+            InfinitumTheme {
+                NodeRoot(container = container)
+            }
+        }
+        handleCallback(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleCallback(intent)
+    }
+
+    /** Completes Cumulus ID sign-in when the browser redirects to com.infinitum.node://callback. */
+    private fun handleCallback(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (!data.toString().startsWith(NodeContainer.REDIRECT_URI)) return
+        lifecycleScope.launch {
+            container.auth.completeSignIn(data.toString())
+        }
+    }
+}
