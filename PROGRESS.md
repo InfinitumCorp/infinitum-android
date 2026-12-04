@@ -545,3 +545,27 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
+
+## Round 16 — 2026-12-04 10:44 MSK (Europe/Moscow)
+
+### Built
+- **:apps:metatron session store** moved onto the shared `AndroidSessionStore` from `core:auth` (the "move metatron onto AndroidSessionStore" follow-up). The private `PrefsSessionStore` copy in `MetatronContainer.kt` was removed.
+  - Same `cumulus_session` SharedPreferences file and same key names, so an existing Metatron sign-in survives the change. No data migration needed.
+  - No behavior change: sign-in still goes through `core:auth` (Cumulus ID, PKCE, Custom Tabs), tokens stay app-private.
+
+### Tests
+- `:apps:metatron` has no unit-test sources yet (`NO-SOURCE`), so `testDebugUnitTest` passes trivially. This round adds no new tests.
+
+### Verification
+- `gradlew.bat :apps:metatron:assembleDebug :apps:metatron:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; pid 32013 alive; 0 FATAL EXCEPTION lines for com.infinitum.metatron in the last 300 logcat lines.
+- Visual check NOT done (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Throne: visual check of sign-in and Home on an unlocked device; refresh on package install/remove broadcasts if wanted.
+2. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+3. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7–13 lists).
+4. Metatron: add unit tests for the session-store wiring (none exist yet).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
