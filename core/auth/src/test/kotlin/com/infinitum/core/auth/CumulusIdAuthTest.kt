@@ -104,6 +104,24 @@ class CumulusIdAuthTest {
     }
 
     @Test
+    fun validStoredSessionIsRestoredAtStartup() {
+        val store = MemoryStore()
+        store.session = CumulusSession("at", null, "a@b.c", expiresAtMillis = 5_000L)
+        val auth = CumulusIdAuth(config, FakeExchanger(), store, clock = { 1_000L })
+        assertTrue(auth.state.value is AuthState.SignedIn)
+        assertTrue(auth.isSignedIn())
+    }
+
+    @Test
+    fun expiredStoredSessionStartsSignedOut() {
+        val store = MemoryStore()
+        store.session = CumulusSession("at", null, "a@b.c", expiresAtMillis = 5_000L)
+        val auth = CumulusIdAuth(config, FakeExchanger(), store, clock = { 5_000L })
+        assertEquals(AuthState.SignedOut, auth.state.value)
+        assertFalse(auth.isSignedIn())
+    }
+
+    @Test
     fun providerErrorIsSurfacedAsFailure() = runBlocking {
         val auth = CumulusIdAuth(config, FakeExchanger(), MemoryStore())
         auth.beginSignIn(createAccount = false)

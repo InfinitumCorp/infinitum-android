@@ -853,3 +853,29 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 29 - 2026-12-04 15:55 MSK (Europe/Moscow)
+
+Note: no Round 28 entry exists in this file; this is the next round number from the run brief.
+
+### Built
+- **core:auth: expired stored sessions no longer count as signed in at startup.** `CumulusIdAuth` used to trust any stored session when the app opened, so an expired token showed the app as signed in until a call failed. Now a stored session is restored only while `expiresAtMillis` is in the future; otherwise the app starts `SignedOut` and the sign-in gate asks for Cumulus ID again. The stored value is not cleared, and no passcode or password path was added.
+- Every sign-in app (metatron, scalvs, architect, cumulus, firmwallet, veil, fabric, spectre, gnosis, eidetic, hrvst, node, throne) picks this up through the shared `core:auth` module.
+
+### Tests
+- `CumulusIdAuthTest`: 2 new tests (`validStoredSessionIsRestoredAtStartup`, `expiredStoredSessionStartsSignedOut`). Existing tests unchanged. `:core:auth:testDebugUnitTest` passes.
+- `:apps:{all 13 apps}:assembleDebug` and `:apps:{all 13 apps}:testDebugUnitTest` plus `:core:auth:testDebugUnitTest`: BUILD SUCCESSFUL (`--offline`).
+
+### Verification
+- Device 14840705AJ005129: `adb install -r` of `metatron-debug.apk` returned Success (no uninstall, no data clear). Metatron launched; pid 10318 alive; no AndroidRuntime fatal for metatron in the recent logcat. Screenshot shows the Cumulus ID sign-in gate ("Sign in with Cumulus ID" and "Create a Cumulus ID").
+- **Honest limit:** the expired-session path was verified by unit test only. Not tested on the device, because that needs a real signed-in Cumulus ID session, which was not created.
+
+### Not built yet (remaining, in priority order)
+1. Visual check of the new launcher icons on the home screen (Node and Metatron, after reinstalling the other apps with `adb install -r`).
+2. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric, or an interface seam around `MetatronContainer`).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.

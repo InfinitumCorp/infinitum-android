@@ -77,9 +77,7 @@ class CumulusIdAuth(
     private val random: SecureRandom = SecureRandom(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val mutableState = MutableStateFlow<AuthState>(
-        store.load()?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut,
-    )
+    private val mutableState = MutableStateFlow<AuthState>(restoredState())
     val state: StateFlow<AuthState> = mutableState.asStateFlow()
 
     private var pending: PendingAuthorization? = null
@@ -131,6 +129,15 @@ class CumulusIdAuth(
     fun isSignedIn(): Boolean = (mutableState.value as? AuthState.SignedIn)?.session?.let {
         it.expiresAtMillis > clock()
     } ?: false
+
+    /**
+     * A stored session is only trusted at startup while its token is still valid.
+     * An expired one starts signed out, so the gate asks for Cumulus ID again.
+     */
+    private fun restoredState(): AuthState {
+        val saved = store.load() ?: return AuthState.SignedOut
+        return if (saved.expiresAtMillis > clock()) AuthState.SignedIn(saved) else AuthState.SignedOut
+    }
 
     private fun fail(reason: String): AuthState = AuthState.Failed(reason).also { mutableState.value = it }
 
