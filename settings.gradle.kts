@@ -32,4 +32,5 @@ include(
     ":apps:fabric",
     ":apps:spectre",
     ":apps:gnosis",
+    ":apps:eidetic",
 )

@@ -369,3 +369,40 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 10 — 2026-12-04 12:37 MSK (Europe/Moscow)
+
+### Built
+- **:apps:eidetic** (consent-first identity tools), package `com.infinitum.eidetic`, redirect `com.infinitum.eidetic://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Consent first: after sign-in, the Consent screen is shown until every scope has an answer. Scopes: Camera, Contacts, Identity documents, Location. All start OFF. Answers are saved to app-private SharedPreferences.
+  - Tabs: Identity (facts always masked), Tools (locked until the needed scope is allowed), Settings (change any scope, turn all off, sign out).
+  - `EideticRules`: pure Kotlin. A tool with no required scope runs without consent. Other tools are blocked until their scope is explicitly allowed. Masking helpers for emails and identifiers.
+  - Tool results are stubs. Nothing is captured, read from contacts, or uploaded.
+  - Amplitude via the shared `core:analytics` seam: page views only (route names), US region, no-op when the key is blank. No identity data is sent.
+- **settings.gradle.kts**: registers `:apps:eidetic`.
+
+### Honest limits
+- Demo identity facts only. No camera, contacts, or document capture is wired; tools report stub results.
+- OS runtime permission prompts are not requested yet; consent is recorded inside the app only.
+- No launcher icon yet (same as the other apps).
+
+### Tests
+- `EideticRulesTest`: 9 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:eidetic:assembleDebug :apps:eidetic:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive (pid 26306); no FATAL EXCEPTION for com.infinitum.eidetic in logcat.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Eidetic hardening: launcher icon, real identity backend behind `EideticRepository`, real camera/contacts consent-to-permission flow, visual check.
+2. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+3. :apps:node (community Wi-Fi control).
+4. :apps:throne (THRONE][OS launcher and settings test components).
+5. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+6. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis hardening (see rounds 7–9 lists).
+7. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
