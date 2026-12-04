@@ -1733,3 +1733,38 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 63 - 2026-12-04 20:45 MSK (Europe/Moscow)
+
+### Built
+- **core:session: idle and background lock state (new module).** `SessionLock` decides when the app must show Cumulus ID sign-in again.
+  - Idle lock: after 5 minutes without foreground user activity (default, configurable).
+  - Background lock: after 60 seconds in the background, the session locks when the app returns (default, configurable).
+  - Once locked, it stays locked until a fresh sign-in calls `unlock`. Sign-out locks at once.
+  - Clock going backwards counts as expired (fails closed), so changing the device clock cannot keep a session open.
+  - Stores no PIN, passcode or password. Unlocking always means a Cumulus ID sign-in performed by the caller.
+  - Pure Kotlin: the caller passes every time in. No clock, Android or threading types.
+- `core:session` was added to `settings.gradle.kts` only.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- `SessionLockTest.kt`: 16 JVM tests (idle threshold, activity reset, lock stays until unlock, short and long background, idle clock paused in background, clock going backwards in both paths, sign-out, never-started, activity ignored in background, unlock restart, default values, refused non-positive durations).
+- `gradlew.bat --offline :core:session:testDebugUnitTest` -> BUILD SUCCESSFUL, 16 tests, 0 failures.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Session lock 0.x (internal): the app asks for Cumulus ID sign-in again after 5 minutes idle or 1 minute in the background. Runs on the device only.
+
+### Needs William's decision
+- Idle and background durations (defaults 5 min and 1 min). These are product choices.
+- Whether Cumulus ID re-sign-in after a lock should use silent token refresh first or always show the sign-in screen. Changing the sign-in screen is a UI change, so it is not wired here.
+
+### Not built yet
+- Same list as Round 62 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `SessionLock` into app lifecycle, plus wiring `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch`, `ConsentLedger`, `ByteSizeFormat` / `RelativeTime` / `StorageQuota`, and `CsvExport` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

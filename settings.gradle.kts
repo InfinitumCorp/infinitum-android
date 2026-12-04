@@ -33,6 +33,7 @@ include(
     ":core:search",
     ":core:consent",
     ":core:format",
+    ":core:session",
     ":core:export",
     ":apps:metatron",
     ":apps:scalvs",
