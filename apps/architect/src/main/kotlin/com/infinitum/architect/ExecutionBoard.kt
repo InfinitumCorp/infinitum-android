@@ -47,6 +47,7 @@ data class BoardActivity(val timestampMillis: Long, val message: String)
  * - Items move forward one stage at a time, or back to any earlier stage (reopening).
  * - An item cannot enter DONE while any item it is blocked by is not DONE.
  * - An item cannot block itself, and blockers must exist in the same board.
+ * - An item that other items wait on cannot be removed.
  * - Blank titles are rejected.
  */
 class ExecutionBoard(
@@ -113,6 +114,21 @@ class ExecutionBoard(
         if (blockerId !in item.blockedBy) return BoardResult.NoChange
         replace(item.copy(blockedBy = item.blockedBy - blockerId))
         log("\"${item.title}\" no longer waits on \"${find(blockerId)?.title}\"")
+        return BoardResult.Ok
+    }
+
+    /**
+     * Deletes an item. Rejected while other items still wait on it, so no wait points at a missing item.
+     * Returns [BoardResult.Rejected] with the names of the dependants when removal is refused.
+     */
+    fun removeItem(itemId: String): BoardResult {
+        val item = find(itemId) ?: return BoardResult.Rejected("Unknown item")
+        val dependants = itemsState.value.filter { itemId in it.blockedBy }
+        if (dependants.isNotEmpty()) {
+            return BoardResult.Rejected("Other items wait on it: ${dependants.joinToString { it.title }}")
+        }
+        itemsState.value = itemsState.value.filter { it.id != itemId }
+        log("Removed \"${item.title}\"")
         return BoardResult.Ok
     }
 

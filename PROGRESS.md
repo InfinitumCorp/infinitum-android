@@ -695,3 +695,25 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 22 - 2026-12-04 14:48 MSK (Europe/Moscow)
+
+### Built
+- **:apps:architect board: remove item.** ExecutionBoard.removeItem deletes a work item and logs it. It is refused, with the names of the dependants, while another item still waits on it, so no wait points at a missing item. Pure Kotlin rule; no UI change this round.
+
+### Tests
+- ExecutionBoardTest: 18 tests, 0 failures, 0 errors. New: removal logs and deletes, refused while a dependant waits, unknown id refused, dependant removed first then blocker succeeds.
+
+### Verification
+- `gradlew.bat :apps:architect:assembleDebug :apps:architect:testDebugUnitTest --offline` -> exit 0.
+- Not installed on device this round.
+
+### Not built yet (remaining, in priority order)
+1. Architect: wire removeItem into the board screen with a Remove action and a visible refusal message.
+2. Visual check on an unlocked device (Throne, Metatron, Cumulus Mail and Sent, Spectre win rate, Firmwallet Send, Architect).
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.

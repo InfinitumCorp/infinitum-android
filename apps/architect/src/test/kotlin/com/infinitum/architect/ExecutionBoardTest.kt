@@ -136,4 +136,36 @@ class ExecutionBoardTest {
         assertTrue(demo.items.value.isNotEmpty())
         assertTrue(demo.openBlockers(demo.items.value.first { it.id == "w2" }).isNotEmpty())
     }
+
+    @Test
+    fun removeItemDeletesAndLogsWhenNothingWaitsOnIt() {
+        val b = board()
+        assertEquals(BoardResult.Ok, b.removeItem("c"))
+        assertNull(b.items.value.firstOrNull { it.id == "c" })
+        assertEquals(2, b.items.value.size)
+        assertTrue(b.activity.value.first().message.startsWith("Removed"))
+    }
+
+    @Test
+    fun removeItemRejectsWhenAnotherItemWaitsOnIt() {
+        val b = board()
+        // "b" waits on "a", so "a" must stay.
+        val result = b.removeItem("a")
+        assertTrue(result is BoardResult.Rejected)
+        assertTrue((result as BoardResult.Rejected).reason.contains("Beta"))
+        assertEquals(3, b.items.value.size)
+    }
+
+    @Test
+    fun removeItemRejectsUnknownId() {
+        assertTrue(board().removeItem("missing") is BoardResult.Rejected)
+    }
+
+    @Test
+    fun removingDependantFirstThenBlockerSucceeds() {
+        val b = board()
+        assertEquals(BoardResult.Ok, b.unblock("b", "a"))
+        assertEquals(BoardResult.Ok, b.removeItem("a"))
+        assertEquals(2, b.items.value.size)
+    }
 }
