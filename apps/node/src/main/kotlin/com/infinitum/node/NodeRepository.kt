@@ -13,8 +13,14 @@ interface NodeRepository {
     fun setSharing(settings: SharingSettings)
 }
 
-/** Demo networks only. No radio scan runs and nothing is broadcast. */
-class FakeNodeRepository : NodeRepository {
+/**
+ * Demo networks only. No radio scan runs and nothing is broadcast.
+ * [initialSharing] is what the screen starts with; [persist] is called after every change.
+ */
+class FakeNodeRepository(
+    initialSharing: SharingSettings = DEFAULT_SHARING,
+    private val persist: (SharingSettings) -> Unit = {},
+) : NodeRepository {
     private val networkStore = MutableStateFlow(
         listOf(
             CommunityNetwork("demo-1", "Demo hall A", "5 GHz", -48, secured = true),
@@ -22,9 +28,7 @@ class FakeNodeRepository : NodeRepository {
             CommunityNetwork("demo-3", "Demo lobby", "5 GHz", -74, secured = true),
         ),
     )
-    private val sharingStore = MutableStateFlow(
-        SharingSettings(enabled = false, maxGuests = 3, capMbps = 20),
-    )
+    private val sharingStore = MutableStateFlow(initialSharing)
 
     override val networks: StateFlow<List<CommunityNetwork>> = networkStore
     override val sharing: StateFlow<SharingSettings> = sharingStore
@@ -38,6 +42,52 @@ class FakeNodeRepository : NodeRepository {
             maxGuests = NodeRules.clampGuests(settings.maxGuests),
             capMbps = NodeRules.clampCap(settings.capMbps),
         )
+        persist(sharingStore.value)
+    }
+
+    companion object {
+        val DEFAULT_SHARING = SharingSettings(enabled = false, maxGuests = 3, capMbps = 20)
+    }
+}
+
+/** Where sharing settings are kept between launches. Failures fall back to the defaults. */
+interface NodeSharingStore {
+    fun load(): SharingSettings
+    fun save(settings: SharingSettings)
+}
+
+/** Keeps sharing settings in app-private SharedPreferences. */
+class SharedPrefsNodeSharingStore(context: Context) : NodeSharingStore {
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    override fun load(): SharingSettings = try {
+        val d = FakeNodeRepository.DEFAULT_SHARING
+        SharingSettings(
+            enabled = prefs.getBoolean(KEY_ENABLED, d.enabled),
+            maxGuests = prefs.getInt(KEY_GUESTS, d.maxGuests),
+            capMbps = prefs.getInt(KEY_CAP, d.capMbps),
+        )
+    } catch (_: RuntimeException) {
+        FakeNodeRepository.DEFAULT_SHARING
+    }
+
+    override fun save(settings: SharingSettings) {
+        try {
+            prefs.edit()
+                .putBoolean(KEY_ENABLED, settings.enabled)
+                .putInt(KEY_GUESTS, settings.maxGuests)
+                .putInt(KEY_CAP, settings.capMbps)
+                .apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the settings still hold for this process.
+        }
+    }
+
+    private companion object {
+        const val PREFS = "node_sharing"
+        const val KEY_ENABLED = "enabled"
+        const val KEY_GUESTS = "max_guests"
+        const val KEY_CAP = "cap_mbps"
     }
 }
 

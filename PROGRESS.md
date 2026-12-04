@@ -742,3 +742,27 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed. No Cumulus ID account created or signed into.
+
+## Round 24 - 2026-12-04 15:00 MSK (Europe/Moscow)
+
+### Built
+- **:apps:node sharing settings persist.** Sharing on/off, guest count and bandwidth cap are saved to app-private SharedPreferences (`node_sharing`) on every change and loaded at launch. Values are clamped on load.
+  - A saved "sharing on" comes back ON only while the Share my network consent is still allowed (`NodeRules.restoreSharing`). Stored state never bypasses consent; withdrawing consent still turns sharing off.
+  - `FakeNodeRepository` takes the initial settings and a persist callback. `NodeContainer` wires `SharedPrefsNodeSharingStore`.
+
+### Tests
+- NodeRulesTest: 12 tests, 0 failures. New (2): saved sharing-on needs Share consent; restored values are clamped.
+
+### Verification
+- `gradlew.bat :apps:node:assembleDebug :apps:node:testDebugUnitTest --offline` -> BUILD SUCCESSFUL.
+- Not installed or viewed on device this round.
+
+### Not built yet (remaining, in priority order)
+1. Node hardening: real Wi-Fi scan behind `NodeRepository` tied to the Nearby Wi-Fi scope, runtime permission prompts, launcher icon, visual check.
+2. Visual check on an unlocked device (Throne, Metatron, Cumulus Mail and Sent, Spectre win rate, Firmwallet Send, Architect Board Remove, Node sharing persistence).
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.

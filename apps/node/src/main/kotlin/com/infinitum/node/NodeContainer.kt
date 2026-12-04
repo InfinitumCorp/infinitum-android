@@ -27,9 +27,15 @@ class NodeContainer(context: Context) {
         store = AndroidSessionStore(context, prefsName = "node_session"),
     )
 
-    val network: NodeRepository = FakeNodeRepository()
-
     val consent: NodeConsentController = NodeConsentController(SharedPrefsNodeConsentStore(context))
+
+    private val sharingStore = SharedPrefsNodeSharingStore(context)
+
+    // Saved "sharing on" is restored only while Share my network consent is still allowed.
+    val network: NodeRepository = FakeNodeRepository(
+        initialSharing = NodeRules.restoreSharing(sharingStore.load(), consent.answers.value),
+        persist = sharingStore::save,
+    )
 
     companion object {
         const val REDIRECT_URI = "com.infinitum.node://callback"

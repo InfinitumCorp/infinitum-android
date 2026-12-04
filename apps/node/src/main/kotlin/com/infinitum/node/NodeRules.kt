@@ -74,6 +74,17 @@ object NodeRules {
         return current.copy(enabled = enabled)
     }
 
+    /**
+     * Sharing settings read back from storage. Values are clamped, and sharing comes back ON only
+     * when the Share my network consent is still allowed. A stored "on" never bypasses consent.
+     */
+    fun restoreSharing(saved: SharingSettings, answers: NodeAnswers): SharingSettings =
+        saved.copy(
+            enabled = saved.enabled && canShare(answers),
+            maxGuests = clampGuests(saved.maxGuests),
+            capMbps = clampCap(saved.capMbps),
+        )
+
     /** Keeps the guest count inside 1..10. */
     fun clampGuests(guests: Int): Int = guests.coerceIn(MIN_GUESTS, MAX_GUESTS)
 

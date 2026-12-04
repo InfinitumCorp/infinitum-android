@@ -91,4 +91,21 @@ class NodeRulesTest {
         assertTrue(NodeRules.isDecided(revoked))
         NodeScope.entries.forEach { assertFalse(NodeRules.isAllowed(it, revoked)) }
     }
+
+    @Test
+    fun savedSharingOnComesBackOnlyWithShareConsent() {
+        val savedOn = SharingSettings(enabled = true, maxGuests = 4, capMbps = 30)
+        assertFalse(NodeRules.restoreSharing(savedOn, emptyMap()).enabled)
+        assertFalse(NodeRules.restoreSharing(savedOn, mapOf(NodeScope.ShareNetwork to false)).enabled)
+        assertTrue(NodeRules.restoreSharing(savedOn, mapOf(NodeScope.ShareNetwork to true)).enabled)
+    }
+
+    @Test
+    fun restoredSharingIsClampedLikeLiveSettings() {
+        val wild = SharingSettings(enabled = false, maxGuests = 0, capMbps = 900)
+        val restored = NodeRules.restoreSharing(wild, allOn)
+        assertEquals(1, restored.maxGuests)
+        assertEquals(100, restored.capMbps)
+        assertFalse(restored.enabled)
+    }
 }
