@@ -145,3 +145,40 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 4 — 2026-12-04 08:54 MSK (Europe/Moscow)
+
+### Built
+- **:apps:cumulus** (priority 4, Cumulus://Cloud storage and Cumulus ID), package `com.infinitum.cumulus`, redirect `com.infinitum.cumulus://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Files (folder browse, up one level, new folder), Activity (newest-first log), Settings (account, storage, issuer, sign out).
+  - `DriveLibrary`: pure Kotlin file rules. Names required, trimmed, max 120 chars, no slash, unique per folder (case-insensitive), files cannot hold children, quota enforced, delete removes the subtree.
+  - `DemoDrive`: fake folders and files only. No real user files are read.
+- **settings.gradle.kts**: registers `:apps:cumulus`.
+
+### Amplitude
+- Same `core:analytics` seam as the other commercial apps (1.37.1, US region, page views and sessions only, key from `amplitude.apiKey`, no-op when blank). Same open item from round 1: check the 1.37.1 Configuration options explicitly.
+
+### Tests
+- `DriveLibraryTest`: 9 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:cumulus:assembleDebug :apps:cumulus:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Not installed or launched on the attached device this round. Visual check still needed.
+
+### Not built yet (remaining, in priority order)
+1. Cumulus hardening: launcher icon, real drive backend behind `DriveLibrary`, Mail tab, loading and error states, visual check.
+2. Architect hardening: launcher icon, real backend behind `ExecutionBoard`, visual check on an unlocked device.
+3. :apps:firmwallet (wallet, DEX, tokens) using core:wallet.
+4. :apps:veil (Tor-first WebView shell). NO Amplitude.
+5. :apps:fabric (messaging, voice/video UI stubs).
+6. :apps:spectre (CRM client).
+7. :apps:gnosis (exposure intelligence).
+8. :apps:eidetic (consent-first identity tools). NO raw Amplitude on identity data.
+9. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+10. :apps:node (community Wi-Fi control).
+11. :apps:throne (THRONE][OS launcher and settings test components).
+12. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

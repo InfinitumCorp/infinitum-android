@@ -26,4 +26,5 @@ include(
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
+    ":apps:cumulus",
 )
