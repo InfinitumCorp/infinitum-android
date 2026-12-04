@@ -1432,3 +1432,34 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 53 - 2026-12-04 17:40 MSK (Europe/Moscow)
+
+### Built
+- **core:updates: offline in-app update decision (new module).** `AppVersion.parse` accepts `1`, `1.2`, `1.2.3` and `v1.2.3`, and refuses pre-release/build suffixes, extra parts, signs and oversized parts. `UpdatePolicy.decide(current, manifest)` returns `MANDATORY` when the current version is below the minimum supported version, `OPTIONAL` when it is below the latest, and `NONE` otherwise. Bad input resolves to `NONE`, so bad data never blocks the app. `UpdatePolicy.shouldPrompt` shows mandatory updates always, and optional ones once per 24 h after a dismissal (clock going backwards stays snoozed).
+- No network, no disk, no UI. The host app supplies the manifest. Nothing is fetched or uploaded.
+- Not wired into any app yet. No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- New `UpdatePolicyTest.kt`: 13 JVM tests (parsing, malformed versions, numeric ordering, mandatory/optional/none, minimum above latest, bad input, mandatory always prompts, snooze window, clock skew, custom snooze and negative-snooze refusal).
+- `gradlew.bat --offline :core:updates:testDebugUnitTest` -> BUILD SUCCESSFUL, 13 tests, 0 failures, 0 errors.
+- `gradlew.bat --offline :core:crashlog:testDebugUnitTest` -> UP-TO-DATE (unchanged).
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL (after the settings change).
+
+### Verification
+- No device install this round (no UI change, no manifest change). A device (14840705AJ005129) is attached but nothing was installed.
+
+### Release notes
+- Core update policy 0.x (internal): decides whether an update is optional or mandatory from a version manifest. Nothing is checked over the network yet.
+
+### Needs William's decision
+- Where the update manifest lives (a static file in the build, or a server endpoint). A server endpoint is a network call and needs a decision.
+- Showing the update prompt is a new screen or dialog, so it is not wired in here.
+- Wire `UpdatePolicy` into the apps' startup only after the manifest source is chosen.
+
+### Not built yet
+- Same list as Round 52 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: share targets, app shortcuts, widgets (these need manifest or UI decisions first).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

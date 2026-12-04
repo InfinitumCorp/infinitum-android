@@ -24,6 +24,7 @@ include(
     ":core:ai",
     ":core:analytics",
     ":core:crashlog",
+    ":core:updates",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
