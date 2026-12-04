@@ -1290,3 +1290,29 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 48 - 2026-12-04 19:55 MSK (Europe/Moscow)
+
+### Built
+- **Metatron: deep links into its own tabs.** New pure `MetatronDeepLinks.resolve(uri)` maps `com.infinitum.metatron://dashboard|commands|assistant|settings` to the existing `Route` values. Refused (null): other schemes, whitespace or control characters, embedded credentials (`user@host`), unknown or empty hosts, `signin`, and the Cumulus ID `callback` host, so an OAuth redirect can never be read as a tab link. Scheme and host match in any letter case; trailing slash, query and fragment are ignored.
+- Not wired to the manifest or navigation yet. An intent filter would change how the app opens, which is a UI decision for William.
+- No existing screen, color, copy or navigation changed.
+
+### Tests
+- New `MetatronDeepLinksTest.kt`: 10 JVM tests (each tab, case-insensitivity, trailing slash/query/fragment, callback refused, sign-in refused, unknown host, other schemes, credentials, whitespace and control characters, null or blank input).
+- `gradlew.bat --offline :apps:metatron:testDebugUnitTest :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL. Metatron suites: AuthWiring 7, CommandFilter 6, DeepLinks 10, Rules 9. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Release notes
+- Metatron 0.1.0 (internal): deep-link resolver added behind the scenes; opening links into tabs is not enabled yet.
+
+### Needs William's decision
+- Metatron manifest: add a `com.infinitum.metatron` deep-link intent filter and route the resolved tab after sign-in. This changes how the app opens, so it is not done here.
+
+### Not built yet
+- Same list as Round 47 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app.
