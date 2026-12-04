@@ -43,9 +43,9 @@ object InfinitumColors {
 }
 
 private val InfinitumLightScheme: ColorScheme = lightColorScheme(
-    primary = InfinitumColors.Accent,
+    primary = InfinitumColors.Ink,
     onPrimary = InfinitumColors.AccentInk,
-    primaryContainer = Color(0xFFDCE5FB),
+    primaryContainer = Color(0xFFF2F2F2),
     onPrimaryContainer = InfinitumColors.Ink,
     secondary = InfinitumColors.Slate,
     onSecondary = InfinitumColors.PaperRaised,
@@ -85,7 +85,7 @@ fun InfinitumPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Accent),
+        colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Ink),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
     ) {
         Text(text = text, color = InfinitumColors.AccentInk)
@@ -156,7 +156,7 @@ fun VerticalGap(size: Int) {
 fun InfinitumMark(size: Int = 40, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(size.dp),
-        color = InfinitumColors.Accent,
+        color = InfinitumColors.Ink,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
     ) {}
 }
