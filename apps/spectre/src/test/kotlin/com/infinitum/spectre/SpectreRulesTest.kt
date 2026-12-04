@@ -113,6 +113,20 @@ class SpectreRulesTest {
     }
 
     @Test
+    fun winRateUsesClosedDealsOnly() {
+        assertNull(SpectreRules.winRatePercent(listOf(sample)))
+        val leads = listOf(
+            sample,
+            sample.copy(id = "b", stage = Stage.Won),
+            sample.copy(id = "c", stage = Stage.Won),
+            sample.copy(id = "d", stage = Stage.Lost),
+        )
+        assertEquals(67, SpectreRules.winRatePercent(leads))
+        assertEquals(100, SpectreRules.winRatePercent(listOf(sample.copy(stage = Stage.Won))))
+        assertEquals(0, SpectreRules.winRatePercent(listOf(sample.copy(stage = Stage.Lost))))
+    }
+
+    @Test
     fun blankQueryMatchesAndSearchIsCaseInsensitive() {
         assertTrue(SpectreRules.matchesQuery(sample, "  "))
         assertTrue(SpectreRules.matchesQuery(sample, "LEE WORKS"))

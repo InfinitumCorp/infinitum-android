@@ -53,6 +53,12 @@ fun PipelineScreen(repository: SpectreRepository) {
                         caption = "${leads.count { it.stage == Stage.Won }} deals",
                         modifier = Modifier.weight(1f),
                     )
+                    InfinitumMetricCard(
+                        label = "Win rate",
+                        value = SpectreRules.winRatePercent(leads)?.let { "$it%" } ?: "—",
+                        caption = "${leads.count { !it.stage.open }} closed",
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 message?.let {
                     VerticalGap(8)

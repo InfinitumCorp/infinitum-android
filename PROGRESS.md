@@ -650,3 +650,25 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
+
+## Round 20 - 2026-12-04 11:38 MSK (Europe/Moscow)
+
+### Built
+- **:apps:spectre win rate.** `SpectreRules.winRatePercent` = won / closed (Won + Lost), rounded to the nearest whole percent. Returns null when nothing has closed, so the Pipeline shows an em dash instead of a fake 0%.
+- Pipeline screen: third metric card "Win rate" with the count of closed deals as caption.
+
+### Tests
+- SpectreRulesTest: 15 tests, 0 failures, 0 errors. New: winRateUsesClosedDealsOnly (no closed deals gives null, 2 of 3 closed gives 67%, all won gives 100%, all lost gives 0%).
+
+### Verification
+- `gradlew.bat :apps:spectre:assembleDebug :apps:spectre:testDebugUnitTest` -> BUILD SUCCESSFUL.
+- **Not installed or viewed on device.** Device 14840705AJ005129 is still on the lock screen (isKeyguardShowing=true), so the new card was not seen on screen. Lock screen not bypassed.
+
+### Not built yet (remaining, in priority order)
+1. Visual check on an unlocked device: Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre Pipeline win-rate card (pending from rounds 15, 17, 18, 19, 20).
+2. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+3. Firmwallet, Architect, Fabric, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7-13 lists).
+4. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.

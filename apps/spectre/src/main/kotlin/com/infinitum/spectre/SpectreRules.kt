@@ -154,6 +154,17 @@ object SpectreRules {
     fun wonCents(leads: List<Lead>): Long =
         leads.filter { it.stage == Stage.Won }.sumOf { it.valueCents }
 
+    /**
+     * Win rate over closed deals only (Won and Lost), rounded to the nearest whole percent.
+     * Returns null when nothing has closed yet, so the screen can show a dash instead of a fake 0%.
+     */
+    fun winRatePercent(leads: List<Lead>): Int? {
+        val won = leads.count { it.stage == Stage.Won }
+        val closed = leads.count { !it.stage.open }
+        if (closed == 0) return null
+        return ((won * 100L * 2 + closed) / (closed * 2L)).toInt()
+    }
+
     /** Case-insensitive match on name, company or email. A blank query matches everything. */
     fun matchesQuery(lead: Lead, query: String): Boolean {
         val q = query.trim().lowercase(Locale.US)
