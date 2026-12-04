@@ -1701,3 +1701,35 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 62 - 2026-12-04 23:29 MSK (Europe/Moscow)
+
+### Built
+- **core:export: offline CSV export (new module).** CsvExport.build(header, rows) writes RFC 4180 CSV with CRLF line endings. Fields with a comma, double quote, CR or LF are quoted and embedded quotes are doubled.
+  - Formula-injection guard: a text cell starting with =, +, -, @, TAB or CR gets a leading ' so spreadsheets show it as text. Numbers and true/false flags are never guarded.
+  - Control characters (except TAB, CR, LF) are removed from text.
+  - Oversized input is refused, never truncated: a cell over 32,000 characters, more than 100,000 rows, a row whose width differs from the header, or an empty header.
+- Pure Kotlin, no network, disk, clock or Android types. The caller decides where the text goes. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed. core:export was added to settings.gradle.kts only.
+
+### Tests
+- CsvExportTest.kt: 17 JVM tests (header only, plain rows, quoting, formula guard for each leading character, guard not applied to numbers or flags, control characters, header escaping, width and empty-header refusal, cell and row limits, a realistic file-list export).
+- gradlew.bat --offline :core:export:testDebugUnitTest -> BUILD SUCCESSFUL, 17 tests, 0 failures.
+- gradlew.bat --offline :apps:metatron:assembleDebug -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Export 0.x (internal): lists can be exported as spreadsheet-safe CSV. Formula-like text is neutralised. Runs on the device only.
+
+### Needs William's decision
+- Which list gets an Export action first (Cumulus file list, Spectre contacts, or Gnosis results). Adding a button is a UI change, so it is not done here.
+- Whether the export file goes through the system share sheet (core:share) or the Storage Access Framework picker. Both change what the user sees.
+
+### Not built yet
+- Same list as Round 61 (Veil Orbot check, Fabric encryption review, Throne 	hrone-android client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring UpdatePolicy, CrashRecorder, ShortcutPlanner, OfflineRetryPolicy, DeepLinkRouter, PiiRedactor, LocalSearch, ConsentLedger, ByteSizeFormat / RelativeTime / StorageQuota and CsvExport into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
