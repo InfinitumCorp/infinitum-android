@@ -1316,3 +1316,30 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app.
+
+## Round 49 - 2026-12-04 20:00 MSK (Europe/Moscow)
+
+### Built
+- **core:network: retry policy for transient HTTP failures.** New pure `RetryPolicy` data class: exponential backoff (default 500 ms, x2, capped at 8 s), 3 attempts by default. `isRetryableCode` retries connection failure (-1), 408, 425, 429, 500, 502, 503 and 504 only. 501 and other 5xx are not retried. `execute(block)` runs a suspending request, treats an `IOException` as a network error, and returns the last response when tries run out. `parseRetryAfterMillis` reads a Retry-After header given in seconds and refuses dates, negatives and garbage.
+- Not wired into `HttpUrlConnectionClient` or any app. Existing networking behavior is unchanged.
+- No UI, screen, color, copy or navigation changed.
+
+### Tests
+- New `RetryPolicyTest.kt`: 17 JVM tests (backoff growth and cap, zero delay, retry-number guard, retryable vs non-retryable codes, max-attempt stop, success without pause, retry then success, exhausted attempts, no retry on 404, IOException as network error, Retry-After parsing, constructor validation).
+- `gradlew.bat --offline :core:network:testDebugUnitTest` -> BUILD SUCCESSFUL. RetryPolicyTest: 17 tests, 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:cumulus:assembleDebug` -> BUILD SUCCESSFUL (a dependent app still compiles).
+
+### Verification
+- No device install this round (no UI change).
+
+### Release notes
+- Core networking 0.x (internal): retry with backoff for transient network and server errors, available to apps; not enabled in any app yet.
+
+### Needs William's decision
+- Wire `RetryPolicy` into `HttpUrlConnectionClient` for GET requests. Apply it to POST only where the server treats the call as idempotent, since a retried form POST can submit twice. Changes runtime behavior of every app that uses the client, so not done here.
+
+### Not built yet
+- Same list as Round 48 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app.
