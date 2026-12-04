@@ -879,3 +879,28 @@ Note: no Round 28 entry exists in this file; this is the next round number from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 30 - 2026-12-04 13:11 MSK (Europe/Moscow)
+
+Note: this round closes remaining item 5 from Round 29 (Metatron session-store wiring test).
+
+### Built
+- **Metatron: sign-in wiring moved behind a testable seam.** `MetatronAuthWiring` (new, pure Kotlin) builds the `CumulusIdAuth` used by `MetatronContainer`: same issuer, client id `metatron-android`, redirect `com.infinitum.metatron://callback` and the same `cumulus_session` prefs name, so existing sessions survive. `MetatronContainer` now calls it. No behaviour or UI change.
+
+### Tests
+- `MetatronAuthWiringTest` (7 new JVM tests): a stored session still valid restores signed in; an expired one starts signed out and is not deleted; an empty store starts signed out; sign-out clears the persisted session; the sign-in URL carries `client_id=metatron-android`, `screen_hint=signup` and S256; the prefs name and redirect URI are pinned (the redirect matches the manifest `callback` intent filter).
+- `MetatronRulesTest`: 9 tests, unchanged, passing.
+
+### Verification
+- `gradlew.bat --offline :apps:metatron:testDebugUnitTest :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL. Metatron test results: 7 + 9 tests, 0 failures, 0 errors.
+- No device install this round.
+
+### Not built yet (remaining, in priority order)
+1. Visual check of the new launcher icons on the home screen (Node and Metatron, after reinstalling the other apps with `adb install -r`).
+2. Visual check on an unlocked device after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi scan.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Same seam for the other sign-in apps where Round 29 restore/expiry behaviour is not yet tested through the app's own wiring.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
