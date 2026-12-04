@@ -331,3 +331,41 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 9 — 2026-12-04 09:30 MSK (Europe/Moscow)
+
+### Built
+- **:apps:gnosis** (exposure intelligence, own-accounts checklist), package `com.infinitum.gnosis`, redirect `com.infinitum.gnosis://callback`, versionCode 1 / 0.1.0.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Overview (exposure score, tier, open findings by severity), Findings (to-fix queue, Start / Mark resolved / Reopen), Settings (account, breach-lookup consent switch, issuer, analytics status, sign out).
+  - `GnosisRules`: pure Kotlin. Score starts at 100 and loses each open finding's severity weight (Low 2, Medium 5, High 10, Critical 20), clamped 0..100. Tiers: Strong >= 80, Fair >= 50, Exposed below. Resolved and risk-accepted findings cost nothing. Status cycles Open -> In progress -> Resolved -> Open.
+  - Consent rule: breach lookups (which send an email address to a third-party index) need explicit consent AND sign-in. Local checks never need consent.
+  - `GnosisRepository` + `FakeGnosisRepository`: in-memory demo findings with a StateFlow. Nothing is scanned and nothing is sent.
+  - Amplitude via the shared `core:analytics` seam: page views only, US region, no-op when the key is blank.
+- **settings.gradle.kts**: registers `:apps:gnosis`.
+
+### Honest limits
+- Demo findings only. No scanner and no breach index is connected. The score describes the demo list, not the person's real exposure.
+- Breach-consent switch lives in memory and resets when the process ends. It is not persisted and no lookup runs yet.
+- No launcher icon yet (same as the other apps).
+
+### Tests
+- `GnosisRulesTest`: 10 tests, 0 failures.
+
+### Verification
+- `gradlew.bat :apps:gnosis:assembleDebug :apps:gnosis:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive (pid 25605); no FATAL EXCEPTION for com.infinitum.gnosis in the last 300 logcat lines.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Gnosis hardening: launcher icon, real scanner and breach-index backends behind `GnosisRepository`, persist the consent decision, visual check.
+2. :apps:eidetic (consent-first identity tools). Consent screen before any personal data. NO raw Amplitude on identity data.
+3. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+4. :apps:node (community Wi-Fi control).
+5. :apps:throne (THRONE][OS launcher and settings test components).
+6. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+7. Firmwallet, Architect, Cumulus, Fabric, Spectre hardening (see round 7 and 8 lists).
+8. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
