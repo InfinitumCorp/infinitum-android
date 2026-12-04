@@ -79,6 +79,21 @@ class VeilRulesTest {
     }
 
     @Test
+    fun navigationRefusesCredentialsWhateverTheSchemeCase() {
+        assertFalse(VeilRules.isAllowedNavigation("HTTPS://user@evil.example"))
+        assertFalse(VeilRules.isAllowedNavigation("Https://user:pw@evil.example/path"))
+        assertTrue(VeilRules.isAllowedNavigation("HTTPS://example.com/path"))
+    }
+
+    @Test
+    fun navigationRefusesWhitespaceAndControlCharacters() {
+        assertFalse(VeilRules.isAllowedNavigation("https://exa mple.com"))
+        assertFalse(VeilRules.isAllowedNavigation("https://example.com\n"))
+        assertFalse(VeilRules.isAllowedNavigation("https://exa\tmple.com"))
+        assertFalse(VeilRules.isAllowedNavigation("https://example.com/\u0000"))
+    }
+
+    @Test
     fun torIsNotClaimedAsActive() {
         assertFalse(VeilRules.torRoutingActive)
     }

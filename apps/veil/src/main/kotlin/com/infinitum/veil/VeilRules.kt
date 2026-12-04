@@ -52,11 +52,18 @@ object VeilRules {
     /** Checks a URL a page asks to load. Only https and no embedded credentials pass. */
     fun isAllowedNavigation(url: String): Boolean {
         if (url.length > MAX_URL_LENGTH) return false
-        val lower = url.lowercase()
-        if (!lower.startsWith("https://")) return false
-        val authority = url.removePrefix("https://").substringBefore('/').substringBefore('?').substringBefore('#')
+        // Whitespace and control characters have no place in a page address.
+        if (url.any { it.isWhitespace() || it.isISOControl() }) return false
+        // Match the scheme without regard to case, then cut exactly that many characters. The
+        // scheme must be stripped the same way it was matched, or "HTTPS://user@host" would keep
+        // "HTTPS:" as its authority and hide the embedded credentials.
+        if (!url.lowercase().startsWith(HTTPS_PREFIX)) return false
+        val rest = url.substring(HTTPS_PREFIX.length)
+        val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
         return authority.isNotEmpty() && !authority.contains('@')
     }
+
+    private const val HTTPS_PREFIX = "https://"
 
     fun search(query: String): NavDecision {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")

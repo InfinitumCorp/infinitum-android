@@ -1193,3 +1193,20 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 44 - 2026-12-04 18:40 MSK (Europe/Moscow)
+
+### Built
+- **Veil: page-navigation check no longer lets credentials through with an uppercase scheme.** `VeilRules.isAllowedNavigation` matched the scheme case-insensitively but stripped the prefix case-sensitively. `HTTPS://user@evil.example` therefore kept `HTTPS:` as its authority, which has no `@`, and passed. The prefix is now cut by the matched length, so the embedded-credentials check applies.
+- Navigation URLs that contain whitespace or control characters are refused.
+- No Tor claim changed: `torRoutingActive` is still false.
+
+### Tests
+- `VeilRulesTest`: 2 new tests. Credentials are refused whatever the scheme case. Whitespace and control characters are refused. The credential test fails on the old code.
+- `gradlew.bat --offline :apps:veil:testDebugUnitTest :apps:veil:assembleDebug` -> BUILD SUCCESSFUL. Veil suites: AuthWiring 7, ProxyPolicy 8, Rules 16. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (no UI change).
+
+### Not built yet
+- Same list as Round 43, minus nothing. Veil item 1 (Orbot tunnel check) still needs a device and Orbot.
