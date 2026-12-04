@@ -1,5 +1,9 @@
 package com.infinitum.node
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,11 +18,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.infinitum.core.designsystem.InfinitumColors
 import com.infinitum.core.designsystem.InfinitumDivider
 import com.infinitum.core.designsystem.InfinitumPrimaryButton
@@ -85,6 +93,20 @@ fun NearbyScreen(repository: NodeRepository, controller: NodeConsentController) 
     val visible = NodeRules.strongestFirst(NodeRules.visibleNetworks(networks, answers))
     val allowed = NodeRules.isAllowed(NodeScope.NearbyWifi, answers)
 
+    // Permission state is re-read after each system prompt answer.
+    val context = LocalContext.current
+    val sdk = Build.VERSION.SDK_INT
+    var permissionCheck by remember { mutableIntStateOf(0) }
+    val granted = remember(permissionCheck, sdk) {
+        NodePermissions.scanPermissions(sdk)
+            .filter { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+            .toSet()
+    }
+    val missing = NodePermissions.missingForScan(sdk, granted, answers)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissionCheck++ }
+
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Nearby")
         if (!allowed) {
@@ -94,6 +116,20 @@ fun NearbyScreen(repository: NodeRepository, controller: NodeConsentController) 
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         } else {
+            if (missing.isNotEmpty()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        text = "A Wi-Fi scan needs a permission from Android. It is asked for only because you allowed Nearby Wi-Fi.",
+                        color = InfinitumColors.Slate,
+                    )
+                    VerticalGap(8)
+                    InfinitumPrimaryButton(
+                        text = "Allow Wi-Fi scan permission",
+                        onClick = { permissionLauncher.launch(missing.toTypedArray()) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             Text(
                 text = "Demo list only. No radio scan runs in this build.",
                 color = InfinitumColors.Slate,

@@ -766,3 +766,32 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 25 - 2026-12-04 15:20 MSK (Europe/Moscow)
+
+### Built
+- **:apps:node runtime permissions for a Wi-Fi scan.** New pure rules in `NodePermissions`: Android 13+ asks for `NEARBY_WIFI_DEVICES`, Android 8-12 asks for `ACCESS_FINE_LOCATION`. Nothing is requested unless Nearby Wi-Fi consent is allowed. Only the missing permissions are requested.
+- **Nearby screen:** when Nearby Wi-Fi is allowed and a permission is missing, a button "Allow Wi-Fi scan permission" calls the system prompt. Permission state is re-read after each answer.
+- **Manifest:** `ACCESS_WIFI_STATE`; `ACCESS_FINE_LOCATION` (maxSdk 32); `NEARBY_WIFI_DEVICES` with `neverForLocation`. The comment now says these are requested only after consent, and no scan runs yet.
+
+### Tests
+- NodePermissionsTest: 5 tests, 0 failures (API 33+ vs 26-32 permission choice, no request before consent, only missing permissions requested, ready only with consent and grant).
+- NodeRulesTest: 12 tests, 0 failures (unchanged).
+
+### Verification
+- `gradlew.bat :apps:node:assembleDebug :apps:node:testDebugUnitTest --offline` -> BUILD SUCCESSFUL.
+- Device 14840705AJ005129: `adb install -r` of node-debug.apk succeeded (no uninstall, no data clear). Launched; pid 7664 alive; no AndroidRuntime fatal for node in recent logcat. Screenshot shows the Cumulus ID sign-in gate.
+
+### Honest limits
+- The new permission button has NOT been seen on screen. It sits behind Cumulus ID sign-in and the consent screen, and no sign-in was attempted (no account created or signed into).
+- No real Wi-Fi scan runs. The list is still demo data.
+
+### Not built yet (remaining, in priority order)
+1. Node hardening: real Wi-Fi scan behind `NodeRepository` (permissions are now in place), launcher icon, visual check of the permission prompt after sign-in and consent.
+2. Visual check on an unlocked device, after a Cumulus ID sign-in: Architect Board (Remove and refusal message), Throne sign-in and Home, Metatron Commands toggle, Cumulus Mail tab and Sent list, Spectre win-rate card, Firmwallet Send, Node sharing persistence and Wi-Fi permission button.
+3. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+4. Fabric, Gnosis, Eidetic, Hrvst hardening (see rounds 7-13 lists).
+5. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed. No Cumulus ID account created or signed into.
