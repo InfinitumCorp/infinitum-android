@@ -36,6 +36,7 @@ include(
     ":core:session",
     ":core:export",
     ":core:a11y",
+    ":core:support",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",

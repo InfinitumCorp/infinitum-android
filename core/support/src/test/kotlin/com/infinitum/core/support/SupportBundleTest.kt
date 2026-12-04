@@ -1,0 +1,115 @@
+package com.infinitum.core.support
+
+import com.infinitum.core.redact.PiiKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SupportBundleTest {
+
+    @Test
+    fun headerAndSectionsAreRenderedInOrder() {
+        val out = SupportBundle.builder()
+            .header("app", "metatron")
+            .header("version", "0.1.0")
+            .section("Crashes", "none yet")
+            .section("Settings", "theme=light")
+            .build()
+            .render()
+
+        val text = out.text
+        assertTrue(text.startsWith("# Infinitum support bundle\napp: metatron\nversion: 0.1.0\n"))
+        assertTrue(text.indexOf("## Crashes") < text.indexOf("## Settings"))
+        assertTrue(text.contains("none yet"))
+        assertEquals(emptyList<String>(), out.truncatedSections)
+        assertTrue(out.redactions.isEmpty())
+    }
+
+    @Test
+    fun personalDataInSectionBodiesIsRedactedAndCounted() {
+        val out = SupportBundle.builder()
+            .section("Log", "user jane.doe@example.com called +44 20 7946 0958 from 10.0.0.5")
+            .build()
+            .render()
+
+        assertFalse(out.text.contains("jane.doe@example.com"))
+        assertFalse(out.text.contains("10.0.0.5"))
+        assertTrue(out.text.contains("[email]"))
+        assertTrue(out.text.contains("[ip]"))
+        assertEquals(1, out.redactions[PiiKind.EMAIL])
+        assertEquals(1, out.redactions[PiiKind.IPV4])
+        assertEquals(1, out.redactions[PiiKind.PHONE])
+    }
+
+    @Test
+    fun headerValuesCannotInjectNewLines() {
+        val out = SupportBundle.builder()
+            .header("device", "Pixel\n## Fake section")
+            .section("Real", "body")
+            .build()
+            .render()
+
+        assertFalse(out.text.contains("\n## Fake section"))
+        assertTrue(out.text.contains("device: Pixel ## Fake section"))
+    }
+
+    @Test
+    fun blankTitlesAreIgnoredAndBlankBodiesBecomeNone() {
+        val out = SupportBundle.builder()
+            .section("  ", "dropped")
+            .section("Empty", "   ")
+            .build()
+            .render()
+
+        assertFalse(out.text.contains("dropped"))
+        assertTrue(out.text.contains("## Empty\n(none)"))
+    }
+
+    @Test
+    fun oversizedBundleIsCappedAndNamesTheTruncatedSection() {
+        val big = "x".repeat(60_000) // under the redactor limit, but two of them overflow the cap
+        val out = SupportBundle.builder()
+            .section("Small", "ok")
+            .section("Big", big)
+            .section("Huge", big)
+            .section("Never reached", "tail")
+            .build()
+            .render()
+
+        assertTrue(out.byteSize <= SupportBundle.MAX_BYTES)
+        assertTrue(out.text.contains("## Small"))
+        assertTrue(out.text.contains(SupportBundle.TRUNCATED_MARK))
+        assertEquals(listOf("Huge"), out.truncatedSections)
+        assertFalse(out.text.contains("## Never reached"))
+    }
+
+    @Test
+    fun sectionOverRedactorLimitIsCutAndReportedNotBlanked() {
+        val long = "line of text\n".repeat(6_000) // about 72,000 characters, above the redactor limit
+        val out = SupportBundle.builder()
+            .section("Long log", long)
+            .build()
+            .render()
+
+        assertTrue(out.text.contains("line of text"))
+        assertEquals(listOf("Long log"), out.truncatedSections)
+        assertTrue(out.byteSize <= SupportBundle.MAX_BYTES)
+    }
+
+    @Test
+    fun truncationNeverSplitsAMultiByteCharacter() {
+        // Each Cyrillic letter is two bytes in UTF-8.
+        val text = "я".repeat(10)
+        val cut = SupportBundle.takeBytes(text, 5)
+        assertEquals("яя", cut)
+        assertEquals("", SupportBundle.takeBytes(text, 0))
+        assertEquals(text, SupportBundle.takeBytes(text, 100))
+    }
+
+    @Test
+    fun cleanLineFlattensWhitespaceAndTrims() {
+        // CR and LF each become one space, then the whole value is trimmed; interior spaces are kept.
+        assertEquals("a  b c", SupportBundle.cleanLine("  a\r\nb\nc  "))
+    }
+}

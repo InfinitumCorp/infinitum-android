@@ -1799,3 +1799,39 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 65 - 2026-12-05 00:20 MSK (Europe/Moscow)
+
+### Built
+- **core:support: offline support bundle (new module).** `SupportBundle.builder()` assembles a plain-text diagnostics report from a header (`key: value` lines) and titled sections.
+  - Every section body goes through `PiiRedactor` (core:redact) before it is written, so e-mail, phone, IPv4 and card-like numbers are replaced with tags. Per-kind redaction counts are returned.
+  - Header values are flattened to one line, so a value cannot inject a fake section heading.
+  - Blank titles are ignored; blank bodies become `(none)`.
+  - Output is capped at 64 KiB (UTF-8). A section that overflows is cut at a whole UTF-8 character and marked `...[truncated: bundle size limit]`, and its title is reported in `truncatedSections`.
+  - Section bodies over the redactor's 64,000-character limit are cut first and reported as truncated. Without this, `PiiRedactor` would return an empty string and the section would vanish silently.
+  - Pure Kotlin: no clock, network, disk or Android types. Nothing is uploaded; the user shares the text by hand later.
+- `core:support` was added to `settings.gradle.kts` only. No app imports it yet.
+- No UI, screen, colour, copy, manifest or navigation changed.
+
+### Tests
+- `SupportBundleTest.kt`: 8 JVM tests (section order and header, redaction with counts, header newline injection refused, blank title and body handling, size cap with truncation marker, long section cut and reported, multi-byte safe cut, whitespace flattening).
+- `gradlew.bat --offline :core:support:testDebugUnitTest` -> BUILD SUCCESSFUL, 8 tests, 0 failures.
+- `gradlew.bat --offline :core:redact:testDebugUnitTest` -> up to date, passing.
+- `gradlew.bat --offline :apps:metatron:assembleDebug` -> BUILD SUCCESSFUL (settings change check).
+
+### Verification
+- No device install this round (nothing wired into an app).
+
+### Release notes
+- Support bundle 0.x (internal): a diagnostics text can be built on the device with personal data removed and a size limit. Nothing is sent. Runs on the device only.
+
+### Needs William's decision
+- Which screen gets a "Copy support info" action first. That is a UI change, so it is not wired here.
+- Whether the bundle is shared through the system share sheet (core:share) or saved to a file. Both change what the user sees.
+
+### Not built yet
+- Same list as Round 64 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: widgets (manifest and UI decisions first), wiring `SessionLock`, `UpdatePolicy`, `CrashRecorder`, `ShortcutPlanner`, `OfflineRetryPolicy`, `DeepLinkRouter`, `PiiRedactor`, `LocalSearch`, `ConsentLedger`, `ByteSizeFormat` / `RelativeTime` / `StorageQuota`, `CsvExport`, `Contrast` and `SupportBundle` into apps.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
