@@ -1,0 +1,136 @@
+package com.infinitum.metatron
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.infinitum.core.auth.AuthState
+import com.infinitum.core.auth.SignInScreen
+import com.infinitum.core.designsystem.InfinitumColors
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.navigation.NavHostController
+
+/** Top-level destinations. The sign-in route is only reachable while signed out. */
+enum class Route(val path: String, val label: String) {
+    SignIn("signin", "Sign in"),
+    Dashboard("dashboard", "Dashboard"),
+    Commands("commands", "Commands"),
+    Assistant("assistant", "Assistant"),
+    Settings("settings", "Settings");
+
+    companion object {
+        val tabs = listOf(Dashboard, Commands, Assistant, Settings)
+    }
+}
+
+@Composable
+fun MetatronRoot(container: MetatronContainer) {
+    val navController = rememberNavController()
+    val authState by container.auth.state.collectAsState()
+    val signedIn = authState is AuthState.SignedIn
+    val backStack by navController.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route ?: Route.SignIn.path
+
+    // Page views only, per Infinitum analytics rules.
+    LaunchedEffect(current) {
+        container.analytics.pageView(current)
+    }
+
+    // Move between the sign-in gate and the app shell whenever the session changes.
+    LaunchedEffect(signedIn) {
+        val target = if (signedIn) Route.Dashboard.path else Route.SignIn.path
+        if (current != target) {
+            navController.navigate(target) {
+                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = InfinitumColors.Paper,
+        bottomBar = {
+            if (signedIn) MetatronBottomBar(navController = navController, current = current)
+        },
+    ) { padding ->
+        MetatronNavHost(
+            navController = navController,
+            container = container,
+            startPath = if (signedIn) Route.Dashboard.path else Route.SignIn.path,
+            padding = padding,
+        )
+    }
+}
+
+@Composable
+private fun MetatronNavHost(
+    navController: NavHostController,
+    container: MetatronContainer,
+    startPath: String,
+    padding: PaddingValues,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = startPath,
+        modifier = Modifier.fillMaxSize().padding(padding),
+    ) {
+        composable(Route.SignIn.path) {
+            SignInScreen(
+                auth = container.auth,
+                productName = "METATRON",
+                onSignedIn = {},
+            )
+        }
+        composable(Route.Dashboard.path) {
+            DashboardScreen(wallet = container.wallet)
+        }
+        composable(Route.Commands.path) {
+            CommandsScreen()
+        }
+        composable(Route.Assistant.path) {
+            AssistantScreen(assistant = container.assistant)
+        }
+        composable(Route.Settings.path) {
+            SettingsScreen(container = container)
+        }
+    }
+}
+
+@Composable
+private fun MetatronBottomBar(navController: NavHostController, current: String) {
+    NavigationBar(containerColor = InfinitumColors.PaperRaised) {
+        Route.tabs.forEach { route ->
+            NavigationBarItem(
+                selected = current == route.path,
+                onClick = {
+                    navController.navigate(route.path) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                icon = { Text(text = route.label.first().toString()) },
+                label = { Text(text = route.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = InfinitumColors.Accent,
+                    selectedTextColor = InfinitumColors.Accent,
+                    indicatorColor = InfinitumColors.Paper,
+                ),
+            )
+        }
+    }
+}

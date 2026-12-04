@@ -1,0 +1,27 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "infinitum-android"
+
+include(
+    ":core:designsystem",
+    ":core:auth",
+    ":core:network",
+    ":core:wallet",
+    ":core:ai",
+    ":core:analytics",
+    ":apps:metatron",
+)
