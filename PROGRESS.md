@@ -593,3 +593,35 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
+
+## Round 18 — 2026-12-04 11:09 MSK (Europe/Moscow)
+
+### Built
+- **:apps:cumulus Mail tab** (Cumulus mail was in the brief but had no screen).
+  - `MailLibrary.kt`: pure Kotlin rules. Inbox is newest first and hides archived mail. Reading marks a message as read. Archive keeps the message. Sending validates the recipient, subject and body, then only records the draft in a local Sent list. No network call.
+  - `MailScreen.kt`: inbox with unread count, message detail with Back and Archive, and a Compose form with inline validation errors.
+  - `CumulusRoot.kt`: Mail tab added between Files and Activity. `CumulusContainer.kt` exposes `mail`.
+  - Demo mailbox only (`DemoMail`), with no real account and no military terms.
+
+### Tests
+- `MailLibraryTest`: 11 tests, 0 failures, 0 errors.
+- `DriveLibraryTest`: 9 tests, unchanged and still green.
+
+### Verification
+- `gradlew.bat :apps:cumulus:assembleDebug :apps:cumulus:testDebugUnitTest` → BUILD SUCCESSFUL.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). 0 FATAL EXCEPTION lines for com.infinitum.cumulus in the last 300 logcat lines.
+- **Visual check NOT done.** The device is still on the lock screen (`isKeyguardShowing=true`), so the Mail tab was not seen on screen.
+
+### Honest limits
+- Sending does not reach any server. "Sent" is a local list and is not shown on screen yet.
+- Tapping the Mail tab has not been exercised on a device.
+- Cumulus sign-in and Cumulus ID wiring are unchanged this round.
+
+### Not built yet (remaining, in priority order)
+1. Throne and Metatron: visual check on an unlocked device (still pending from rounds 15 and 17).
+2. Cumulus: show the Sent list, and a visual check of the Mail tab.
+3. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+4. Firmwallet, Architect, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7–13 lists).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.

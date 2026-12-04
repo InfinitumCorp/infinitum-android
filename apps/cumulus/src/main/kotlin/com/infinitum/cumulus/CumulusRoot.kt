@@ -45,11 +45,12 @@ import com.infinitum.core.designsystem.VerticalGap
 enum class CumulusRoute(val path: String, val label: String) {
     SignIn("signin", "Sign in"),
     Files("files", "Files"),
+    Mail("mail", "Mail"),
     Activity("activity", "Activity"),
     Settings("settings", "Settings");
 
     companion object {
-        val tabs = listOf(Files, Activity, Settings)
+        val tabs = listOf(Files, Mail, Activity, Settings)
     }
 }
 
@@ -92,6 +93,9 @@ fun CumulusRoot(container: CumulusContainer) {
             }
             composable(CumulusRoute.Files.path) {
                 FilesScreen(drive = container.drive)
+            }
+            composable(CumulusRoute.Mail.path) {
+                MailScreen(mail = container.mail)
             }
             composable(CumulusRoute.Activity.path) {
                 DriveActivityScreen(drive = container.drive)

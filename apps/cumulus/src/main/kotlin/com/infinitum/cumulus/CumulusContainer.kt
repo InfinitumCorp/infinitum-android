@@ -29,6 +29,8 @@ class CumulusContainer(context: Context) {
 
     val drive: DriveLibrary = DriveLibrary()
 
+    val mail: MailLibrary = MailLibrary()
+
     companion object {
         const val REDIRECT_URI = "com.infinitum.cumulus://callback"
     }

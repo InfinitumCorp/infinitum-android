@@ -1,0 +1,112 @@
+package com.infinitum.cumulus
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** One message in the demo mailbox. Demo data only; nothing is read from or sent to a real account. */
+data class MailMessage(
+    val id: String,
+    val from: String,
+    val subject: String,
+    val body: String,
+    val receivedAt: Long,
+    val unread: Boolean = true,
+    val archived: Boolean = false,
+)
+
+sealed interface MailResult {
+    data object Ok : MailResult
+    data class Rejected(val reason: String) : MailResult
+}
+
+/**
+ * Cumulus Mail rules. Pure Kotlin so they are testable without Android.
+ * Rules: a message needs a valid recipient, a non-blank subject and a non-blank body.
+ * Reading marks a message as read; archiving hides it from the inbox but keeps it.
+ * Sending only adds the message to the local Sent list. No network call is made.
+ */
+class MailLibrary(
+    initial: List<MailMessage> = DemoMail.messages,
+    private val now: () -> Long = { System.currentTimeMillis() },
+) {
+    private val mutableMessages = MutableStateFlow(initial)
+    val messages: StateFlow<List<MailMessage>> = mutableMessages.asStateFlow()
+
+    private val mutableSent = MutableStateFlow<List<SentMail>>(emptyList())
+    val sent: StateFlow<List<SentMail>> = mutableSent.asStateFlow()
+
+    /** Inbox: not archived, newest first. */
+    fun inbox(): List<MailMessage> =
+        messages.value.filterNot { it.archived }.sortedByDescending { it.receivedAt }
+
+    fun unreadCount(): Int = inbox().count { it.unread }
+
+    fun find(id: String): MailMessage? = messages.value.firstOrNull { it.id == id }
+
+    fun markRead(id: String): MailResult {
+        if (find(id) == null) return MailResult.Rejected("Unknown message.")
+        mutableMessages.value = messages.value.map { if (it.id == id) it.copy(unread = false) else it }
+        return MailResult.Ok
+    }
+
+    fun archive(id: String): MailResult {
+        if (find(id) == null) return MailResult.Rejected("Unknown message.")
+        mutableMessages.value = messages.value.map { if (it.id == id) it.copy(archived = true) else it }
+        return MailResult.Ok
+    }
+
+    /** Validates a draft and records it in Sent. Does not contact any server. */
+    fun send(rawTo: String, rawSubject: String, rawBody: String): MailResult {
+        val to = rawTo.trim()
+        val subject = rawSubject.trim()
+        val body = rawBody.trim()
+        return when {
+            !EMAIL.matches(to) -> MailResult.Rejected("Enter a valid recipient address.")
+            subject.isEmpty() -> MailResult.Rejected("Subject cannot be empty.")
+            subject.length > MAX_SUBJECT_LENGTH -> MailResult.Rejected("Subject is longer than $MAX_SUBJECT_LENGTH characters.")
+            body.isEmpty() -> MailResult.Rejected("Message cannot be empty.")
+            body.length > MAX_BODY_LENGTH -> MailResult.Rejected("Message is longer than $MAX_BODY_LENGTH characters.")
+            else -> {
+                mutableSent.value = listOf(SentMail(to, subject, body, now())) + mutableSent.value
+                MailResult.Ok
+            }
+        }
+    }
+
+    data class SentMail(val to: String, val subject: String, val body: String, val sentAt: Long)
+
+    companion object {
+        const val MAX_SUBJECT_LENGTH = 200
+        const val MAX_BODY_LENGTH = 10_000
+        private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    }
+}
+
+/** Demo mailbox: fake messages only. */
+object DemoMail {
+    val messages: List<MailMessage> = listOf(
+        MailMessage(
+            id = "m-welcome",
+            from = "Cumulus Team",
+            subject = "Welcome to Cumulus Mail",
+            body = "This is a demo mailbox. Messages here are sample text only.",
+            receivedAt = 1_764_800_000_000L,
+        ),
+        MailMessage(
+            id = "m-brief",
+            from = "Project desk",
+            subject = "Brief for Thursday",
+            body = "Draft agenda attached in Drive. Please reply with any changes before Wednesday.",
+            receivedAt = 1_764_886_400_000L,
+        ),
+        MailMessage(
+            id = "m-storage",
+            from = "Cumulus Storage",
+            subject = "Storage is at 60%",
+            body = "Your demo drive is at 60% of its quota. Archive old exports to free space.",
+            receivedAt = 1_764_972_800_000L,
+            unread = false,
+        ),
+    )
+}
