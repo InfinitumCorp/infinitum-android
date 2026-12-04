@@ -1,6 +1,6 @@
 # infinitum-android: summary (branch feat/android-nonmil-2026-12-04)
 
-Last updated 2026-12-04 17:47 MSK (Europe/Moscow). Details by round are in PROGRESS.md.
+Last updated 2026-12-04 18:20 MSK (Europe/Moscow). Details by round are in PROGRESS.md.
 
 ## What is runnable
 
@@ -10,7 +10,7 @@ Non-military commercial test apps in one Gradle multi-module project (Kotlin, Co
 - **Apps:** metatron, scalvs, architect, cumulus, firmwallet, veil, fabric, spectre, gnosis, eidetic, hrvst, node, throne.
 - **Sign-in:** every app has a testable `<App>AuthWiring` seam with JVM tests (session restore, expired session, sign-out, PKCE, redirect URI pinned). Sign-in and "Create a Cumulus ID" screens render on device.
 - **Analytics:** Amplitude is in the commercial apps only (analytics-android 1.37.1, US region, page views and sessions only). Veil and Hrvst have none.
-- **Tests:** all app JVM suites pass offline. Hrvst: 23 tests (AuthWiring 7, ConsentController 5, Rules 11). Eidetic: 22 tests (AuthWiring 7, ConsentController 6, Rules 9). Fabric: 32 tests (includes FabricOutbox 9).
+- **Tests:** all app JVM suites pass offline. Hrvst: 27 tests (AuthWiring 7, ConsentController 5, Rules 11, FakeCaptureRepository 4). Eidetic: 22 tests (AuthWiring 7, ConsentController 6, Rules 9). Fabric: 32 tests (includes FabricOutbox 9).
 - **Device-checked:** Hrvst (sign-in screen, Round 35), Veil (sign-in screen, Round 33), and earlier rounds for other apps.
 
 ## Not runnable or not finished
