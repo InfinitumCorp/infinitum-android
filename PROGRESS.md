@@ -1401,3 +1401,34 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 52 - 2026-12-04 17:31 MSK (Europe/Moscow)
+
+### Built
+- **core:crashlog: local-only crash recorder (new module).** `CrashReport.from(...)` turns an uncaught Throwable into a capped, redacted report: message capped at 512 chars, secret-looking parameters (`access_token=`, `password=`, `api_key=`, `code=` and similar) replaced with `[redacted]`, stack frames capped at 64, cause chain capped at 3. `FileCrashReportStore` keeps at most N reports (default 10) as `crash-<millis>-<seq>.txt` in an app-private directory, newest first, and never throws. `CrashRecorder` is an uncaught-exception handler that records the crash, then delegates to the previous handler so normal crash behaviour is kept.
+- Nothing is uploaded. No network code, no Amplitude, no permissions. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- `CrashReportTest` 9 tests (truncation, redaction, null message, frame cap, cause cap, stable text layout, thread name cap).
+- `FileCrashReportStoreTest` 6 tests (save and newest-first order, pruning, clear, non-report files untouched, failure returns false, limit validation).
+- `CrashRecorderTest` 4 tests (records and delegates, failing store does not hide the crash, no previous handler, install sets default and restores it).
+- `gradlew.bat --offline :core:crashlog:testDebugUnitTest` -> BUILD SUCCESSFUL. 19 tests, 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:metatron:assembleDebug :apps:cumulus:assembleDebug` -> BUILD SUCCESSFUL.
+
+### Verification
+- No device install this round (no UI change, no manifest change).
+
+### Release notes
+- Core crash recording 0.x (internal): crashes are written to a local file with redacted messages and capped traces. Nothing leaves the device. Not enabled in any app yet.
+
+### Needs William's decision
+- Install `CrashRecorder` from `Application.onCreate` in the apps, and decide whether a crash report may ever be uploaded. Uploading would need a consent screen and a server, so it is not done here.
+- Show the saved reports in a debug-only screen (new screen, not a change to existing UI).
+
+### Not built yet
+- Same list as Round 51 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: share targets, app shortcuts, widgets, in-app update flow (these need manifest or UI decisions first).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.

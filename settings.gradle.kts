@@ -23,6 +23,7 @@ include(
     ":core:wallet",
     ":core:ai",
     ":core:analytics",
+    ":core:crashlog",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",
