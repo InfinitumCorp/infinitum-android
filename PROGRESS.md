@@ -65,3 +65,45 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 ### Not done on purpose
 - No deploys, no Play uploads, no merges, no keystores, no `local.properties`.
 - Existing repos (`throne-os`, `nexus-spctr-android`, `veil-vpn-android`, `_wt-fabric-android-8h`) were read only.
+
+## Round 2 — 2026-12-04 10:45 MSK
+
+### Built
+- **:apps:scalvs** (priority 2, AI workforce / agent control), package `com.infinitum.scalvs`, redirect `com.infinitum.scalvs://callback`.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - Tabs: Agents (pause/resume), Approvals (approve/deny human-in-the-loop requests), Activity (newest-first log), Console (instructions via core:ai `FakeAiClient`), Settings (account, issuer, analytics status, sign out).
+  - `AgentFleet`: pure Kotlin control rules. Agents waiting for approval cannot be paused or resumed. Approving the last request resumes the agent. Denying pauses it, so a refused action never runs on its own.
+  - Demo workforce only. No live agent backend is connected in this build.
+- **core:auth**: `AndroidSessionStore(context, prefsName)`, a per-app SharedPreferences session store (MODE_PRIVATE). Scalvs uses it with its own prefs name. Metatron still has its own private copy; migrating it is a follow-up.
+- **settings.gradle.kts**: registers `:apps:scalvs`.
+
+### Amplitude
+- Uses the shared `core:analytics` seam (1.37.1, US region, page views and sessions only, key from `amplitude.apiKey` gradle property, no-op when blank). Autocapture, session replay and remote config are not enabled by this code. Same open item as round 1: check the 1.37.1 Configuration options explicitly.
+
+### Tests
+- `AgentFleetTest`: 10 tests, all pass (pause/resume, approval gating, deny-pauses, unknown ids, activity ordering, backend approval requests).
+- `core:auth` unit tests still pass.
+
+### Verification
+- `gradlew.bat :apps:scalvs:assembleDebug :apps:scalvs:testDebugUnitTest :core:auth:testDebugUnitTest :apps:metatron:assembleDebug` → BUILD SUCCESSFUL.
+- Installed on the attached device (14840705AJ005129) with `adb install -r`. Launched with monkey. Process is alive (pid 21905).
+- logcat shows one non-fatal line from the app, `Invalid resource ID 0x00000000`, with no stack trace or crash. Not yet traced to a source. Check the launcher icon (none is set yet) and theme resources first.
+- Not yet checked visually. No screenshot taken this round.
+
+### Not built yet (remaining, in priority order)
+1. Scalvs hardening: launcher icon, real agent backend behind `AgentFleet`, loading and error states, locate the resource-ID log line.
+2. :apps:architect (execution workspace companion).
+3. :apps:cumulus (storage, Cumulus ID, mail).
+4. :apps:firmwallet (wallet, DEX, tokens) using core:wallet.
+5. :apps:veil (Tor-first WebView shell). NO Amplitude.
+6. :apps:fabric (messaging, voice/video UI stubs).
+7. :apps:spectre (CRM client).
+8. :apps:gnosis (exposure intelligence).
+9. :apps:eidetic (consent-first identity tools). Consent screen before any personal data. NO raw Amplitude on identity data.
+10. :apps:hrvst (camera-glasses capture review). NO Amplitude. Consent-first.
+11. :apps:node (community Wi-Fi control).
+12. :apps:throne (THRONE][OS launcher and settings test components).
+13. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited.
