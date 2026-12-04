@@ -26,8 +26,15 @@ class GnosisContainer(context: Context) {
 
     val exposure: GnosisRepository = FakeGnosisRepository()
 
-    /** Breach-lookup consent. In memory only: it resets when the process ends. */
-    val breachConsent: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    private val breachConsentStore: BreachConsentStore = SharedPrefsBreachConsentStore(context)
+
+    /** Breach-lookup consent. Loaded from app-private storage and written on every change. */
+    val breachConsent: MutableStateFlow<Boolean> = MutableStateFlow(breachConsentStore.load())
+
+    fun setBreachConsent(granted: Boolean) {
+        breachConsent.value = granted
+        breachConsentStore.save(granted)
+    }
 
     companion object {
         const val REDIRECT_URI = "com.infinitum.gnosis://callback"

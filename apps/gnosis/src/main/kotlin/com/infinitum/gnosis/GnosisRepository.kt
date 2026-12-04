@@ -1,5 +1,6 @@
 package com.infinitum.gnosis
 
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -8,6 +9,45 @@ import kotlinx.coroutines.flow.update
 interface GnosisRepository {
     val findings: StateFlow<List<Finding>>
     fun setStatus(id: String, status: FindingStatus)
+}
+
+/** Where the breach-lookup consent answer is kept between launches. */
+interface BreachConsentStore {
+    fun load(): Boolean
+    fun save(granted: Boolean)
+}
+
+/** In-memory store for tests and previews. Starts refused unless told otherwise. */
+class MemoryBreachConsentStore(initial: Boolean = false) : BreachConsentStore {
+    private var value = initial
+    override fun load(): Boolean = value
+    override fun save(granted: Boolean) {
+        value = granted
+    }
+}
+
+/** Keeps the breach-lookup answer in app-private SharedPreferences. Any failure reads as "not granted". */
+class SharedPrefsBreachConsentStore(context: Context) : BreachConsentStore {
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    override fun load(): Boolean = try {
+        prefs.getBoolean(KEY, false)
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    override fun save(granted: Boolean) {
+        try {
+            prefs.edit().putBoolean(KEY, granted).apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the answer still holds for this process.
+        }
+    }
+
+    private companion object {
+        const val PREFS = "gnosis_consent"
+        const val KEY = "breach_lookup"
+    }
 }
 
 /** Demo findings only. No scanner or breach index is connected in this build. */

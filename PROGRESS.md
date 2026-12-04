@@ -1125,3 +1125,26 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.
+
+## Round 41 - 2026-12-04 17:57 MSK (Europe/Moscow)
+
+### Built
+- **Gnosis: breach-lookup consent is now saved.** Round 9 kept the breach switch in memory only, so it reset on every launch. BreachConsentStore (SharedPreferences gnosis_consent, key reach_lookup) now holds the answer. GnosisContainer.setBreachConsent writes every change. Any storage failure reads as "not granted". MemoryBreachConsentStore is the test double.
+- The breach gate is unchanged: a stored grant still needs sign-in (GnosisRules.canRunBreachLookup). No lookup runs and nothing is sent.
+
+### Tests
+- GnosisBreachConsentTest: 4 JVM tests (default refused, grant loaded back, revoke loaded back, grant still needs sign-in). 0 failures, 0 errors.
+- gradlew.bat --offline :apps:gnosis:testDebugUnitTest :apps:gnosis:assembleDebug -> BUILD SUCCESSFUL. Gnosis suites: AuthWiring 7, BreachConsent 4, Repository 5, Rules 10. 0 failures, 0 errors.
+
+### Verification
+- No device install this round (the change is storage behind an existing switch; no new screen).
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...) from a debug-only path, and confirm a page loads through it. Flip 	orRoutingActive only after that check passes.
+2. Fabric: a reviewed end-to-end encryption design before any "secure" claim. Then wire the dispatcher and FabricHttpTransport into the repository, with a Fabric server endpoint that the user approves.
+3. Register 	hrone-android on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic and Hrvst: replace fake repositories with real backends behind the existing interfaces. Gnosis still has no real scanner or breach index.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into. No network call from the app.

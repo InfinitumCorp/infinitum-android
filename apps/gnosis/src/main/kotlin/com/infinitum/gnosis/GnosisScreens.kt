@@ -167,7 +167,7 @@ fun GnosisSettingsScreen(container: GnosisContainer) {
                 }
                 Switch(
                     checked = consent,
-                    onCheckedChange = { container.breachConsent.value = it },
+                    onCheckedChange = { container.setBreachConsent(it) },
                     enabled = signedIn,
                 )
             }
