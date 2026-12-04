@@ -1463,3 +1463,32 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
+
+## Round 54 - 2026-12-04 20:45 MSK (Europe/Moscow)
+
+### Built
+- **core:share: incoming share interpretation (new module).** `ShareIntentParser.parse(action, extraText, streamMimeTypes)` turns an ACTION_SEND / ACTION_SEND_MULTIPLE payload into a `ShareRequest` of kind `TEXT`, `LINK`, `IMAGE`, `FILES` or `NOTHING`. Text has control characters removed (newlines and tabs kept) and is capped at 4,000 characters. Only http and https links are reported; `javascript:`, `file:`, `content:` and `intent:` are never returned as links. Trailing punctuation is trimmed from the first link. Streams are capped at 10 items, with the dropped count reported. All images gives `IMAGE`, anything else gives `FILES`.
+- Pure Kotlin with no Android types, no network, no disk and no UI. Not wired into any app yet.
+- No UI, screen, color, copy, manifest or navigation changed.
+
+### Tests
+- New `ShareIntentParserTest.kt`: 19 JVM tests (unknown or null action, blank input, plain text, HTTPS and HTTP links, punctuation stripping, unsafe schemes, malformed and overlong URLs, control-character stripping, text cap, image vs file streams, mixed MIME types, null MIME, stream cap with dropped count, text plus stream, and javascript: text never becoming a link).
+- `gradlew.bat --offline :core:share:testDebugUnitTest :core:updates:testDebugUnitTest :core:crashlog:testDebugUnitTest` -> BUILD SUCCESSFUL. `core:share` 19 tests, 0 failures, 0 errors.
+- `gradlew.bat --offline :apps:metatron:assembleDebug :apps:scalvs:assembleDebug` -> BUILD SUCCESSFUL (after the settings change).
+
+### Verification
+- No device install this round (no UI change, no manifest change, nothing wired into an app).
+
+### Release notes
+- Share intent parsing 0.x (internal): shared text and links are classified safely. Only http and https links are accepted, and text and image counts are capped. Nothing leaves the device.
+
+### Needs William's decision
+- Declare the share target in the manifest (`ACTION_SEND` / `ACTION_SEND_MULTIPLE` intent-filter). That changes manifests and makes the app appear in the system share sheet, so it is not done here.
+- Choose which app(s) receive shares first, and where a shared image or file goes (a new screen is needed).
+
+### Not built yet
+- Same list as Round 53 (Veil Orbot check, Fabric encryption review, Throne `throne-android` client id, visual checks, Eidetic/Hrvst/Gnosis real backends).
+- Remaining "be creative" ideas: app shortcuts and widgets (these need manifest or UI decisions first). Wiring `UpdatePolicy` (Round 53) and `CrashRecorder` (Round 52) into apps still waits on the decisions listed in those rounds.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No network call from the app. No device install this round.
