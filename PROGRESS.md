@@ -479,3 +479,39 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 14 — 2026-12-04 10:29 MSK (Europe/Moscow)
+
+### Built
+- **:apps:throne** (THRONE][OS test components, commercial only), package `com.infinitum.throne`, redirect `com.infinitum.throne://callback`, versionCode 1 / 0.1.0, CUMULUS_CLIENT_ID `throne-android`.
+  - Sign-in gate via core:auth (Cumulus ID, "Create a Cumulus ID" in the same flow). Issuer configurable. No app passcode.
+  - No consent gate: this build collects no personal data.
+  - Tabs: Home (grid of commercial Infinitum tiles; opens an app only when its package is installed, otherwise shows "Not installed"), Settings (per-tile show/hide, VPN preference switch recorded only, sign out), About (what the build is and is not).
+  - `ThroneRules`: pure Kotlin. Catalog of commercial packages only, visibility filter, launchable check, grid columns, hide/show toggle, honest VPN status line.
+  - `ThroneSettingsStore`: app-private SharedPreferences for hidden tiles and the VPN preference.
+  - NOT a launcher: no HOME intent-filter, so it is never offered as the default home screen. Package visibility via explicit `<package>` queries.
+  - Amplitude via the shared `core:analytics` seam: page views (route names) only, US region, no-op when the key is blank.
+- **settings.gradle.kts**: registers `:apps:throne`.
+
+### Honest limits
+- Tiles are a demo grid. No device-wide settings are read or changed. The VPN switch is a stored preference only.
+- Not a launcher. Setting it as the default home screen would need a HOME intent-filter, which is deliberately not added yet.
+- No launcher icon yet (same as the other apps).
+- Military and defense products are excluded from the catalog. The ^KETER material in throne-os was read as a reference only and nothing was copied.
+
+### Tests
+- `ThroneRulesTest`: 8 tests, 0 failures (catalog is commercial-only, unique ids and packages, hidden filter, launchable check, grid columns, toggle, unknown id ignored, VPN line never claims enforcement).
+
+### Verification
+- `gradlew.bat :apps:throne:assembleDebug :apps:throne:testDebugUnitTest` → BUILD SUCCESSFUL. Unit tests: tests=8 failures=0 errors=0.
+- Installed on device 14840705AJ005129 with `adb install -r` (no uninstall, no data clear). Launched with monkey; process alive (pid 30667); no FATAL EXCEPTION for com.infinitum.throne in logcat.
+- Not visually verified on screen this round (no screenshot taken).
+
+### Not built yet (remaining, in priority order)
+1. Throne hardening: launcher icon, sign-in visual check, real installed-app refresh on resume.
+2. Veil: real Tor/SOCKS proxy wiring, then flip `torRoutingActive` only when verified on a device.
+3. Firmwallet, Architect, Cumulus, Fabric, Spectre, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7–13 lists).
+4. Shared follow-up: move metatron onto `AndroidSessionStore`.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no `local.properties`. Existing reference repos not edited. No installed app uninstalled or data cleared.

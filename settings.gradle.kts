@@ -35,4 +35,5 @@ include(
     ":apps:eidetic",
     ":apps:hrvst",
     ":apps:node",
+    ":apps:throne",
 )
