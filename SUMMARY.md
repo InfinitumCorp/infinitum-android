@@ -1,6 +1,6 @@
 # infinitum-android: summary (branch feat/android-nonmil-2026-12-04)
 
-Last updated 2026-12-04 14:15 MSK (Europe/Moscow). Details by round are in PROGRESS.md.
+Last updated 2026-12-04 17:32 MSK (Europe/Moscow). Details by round are in PROGRESS.md.
 
 ## What is runnable
 
@@ -10,13 +10,13 @@ Non-military commercial test apps in one Gradle multi-module project (Kotlin, Co
 - **Apps:** metatron, scalvs, architect, cumulus, firmwallet, veil, fabric, spectre, gnosis, eidetic, hrvst, node, throne.
 - **Sign-in:** every app has a testable `<App>AuthWiring` seam with JVM tests (session restore, expired session, sign-out, PKCE, redirect URI pinned). Sign-in and "Create a Cumulus ID" screens render on device.
 - **Analytics:** Amplitude is in the commercial apps only (analytics-android 1.37.1, US region, page views and sessions only). Veil and Hrvst have none.
-- **Tests:** all app JVM suites pass offline. Hrvst: 23 tests (AuthWiring 7, ConsentController 5, Rules 11).
+- **Tests:** all app JVM suites pass offline. Hrvst: 23 tests (AuthWiring 7, ConsentController 5, Rules 11). Fabric: 32 tests (includes FabricOutbox 9).
 - **Device-checked:** Hrvst (sign-in screen, Round 35), Veil (sign-in screen, Round 33), and earlier rounds for other apps.
 
 ## Not runnable or not finished
 
 - **Veil Tor routing:** the proxy helper `VeilTorProxy` exists but is not called. `torRoutingActive` stays false, and the Privacy screen says so.
-- **Fake backends:** Eidetic, Hrvst, and Gnosis still use fake repositories. Fabric, Gnosis, and Eidetic need hardening.
+- **Fake backends:** Eidetic, Hrvst, and Gnosis still use fake repositories. Fabric has an outbox state machine (`FabricOutbox`, Round 36) that no transport uses yet. Fabric, Gnosis, and Eidetic need hardening.
 - **Throne client id:** Throne uses the `node-android` Cumulus client id, which looks like a copy-paste. Needs `throne-android` registered at id.cumuluscloud.app first.
 - **Unverified on device after sign-in:** Architect, Throne, Metatron, Cumulus, Spectre, Firmwallet, and Node screens behind sign-in.
 

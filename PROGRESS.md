@@ -1013,3 +1013,26 @@ Note: the prompt for this round is numbered 35. Round 34 has no entry in this fi
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
+
+## Round 36 - 2026-12-04 17:32 MSK (Europe/Moscow)
+
+### Built
+- **Fabric: outbox state machine (pure Kotlin, no transport).** `FabricOutbox.kt`: `enqueue` (uses `FabricRules.normalizeDraft`, so blank or overlong drafts are refused), `isSendable`, `nextToSend` (oldest sendable item), `markSending` (counts an attempt), `markSent` (only from Sending), `markFailed` (only from Sending). A failed item stays retryable until `MAX_ATTEMPTS` (3).
+- The outbox is the seam a real transport will use. It is **not wired** into `FakeFabricRepository` or the UI, so no visible behaviour changed. Messages still never leave the device, and Fabric is still not encrypted.
+
+### Tests
+- `FabricOutboxTest`: 9 JVM tests (blank refused, trim and ids, happy path, sent is not resendable, markSent and markFailed only apply from Sending, retry cap at 3, oldest-first selection, unknown id changes nothing).
+- `gradlew.bat --offline :apps:fabric:testDebugUnitTest :apps:fabric:assembleDebug` -> BUILD SUCCESSFUL. Fabric suites: AuthWiring 7, CallRules 8, FabricOutbox 9, Rules 8. 0 failures, 0 errors.
+
+### Verification
+- No device install this round.
+
+### Not built yet (remaining, in priority order)
+1. Veil: install Orbot (or run a loopback HTTP tunnel on 127.0.0.1:8118), call `VeilTorProxy.apply(VeilProxyEndpoint.ORBOT_HTTP_TUNNEL, ...)` from a debug-only path, and confirm a page loads through it. Flip `torRoutingActive` only after that check passes.
+2. Fabric: real transport behind `FabricRepository` that drives `FabricOutbox`, plus a reviewed end-to-end encryption design before any "secure" claim.
+3. Register `throne-android` on Cumulus ID, then set Throne's client id (see Round 31 Findings).
+4. Visual check of launcher icons and post-sign-in screens. Needs a test Cumulus ID that the user approves.
+5. Eidetic, Gnosis, Hrvst: replace fake repositories with real backends behind the existing interfaces.
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared. No Cumulus ID account created or signed into.
