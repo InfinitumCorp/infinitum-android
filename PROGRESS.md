@@ -672,3 +672,26 @@ Never add MIL, military, ODIN, DAEMON, E(O)N, ARGUS, AETHER or defense code here
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared. Lock screen not bypassed.
+
+## Round 21 - 2026-12-04 MSK (Europe/Moscow)
+
+### Built
+- **:apps:firmwallet Send form (review only).** The Wallet tab has a "Send ETH" button that opens an inline form: amount, recipient 0x address, and "Review send". It runs the existing `WalletRules.checkSend` with a demo network fee of 0.0021 ETH and shows either the refusal reason or the amount left after the fee.
+  - Nothing is signed, broadcast or stored. The form says so on screen.
+  - Demo ETH balance comes from `core:wallet` `FakeWalletRepository`.
+
+### Tests
+- WalletRulesTest: 15 tests, 0 failures. New (3): exact-balance send leaves zero, zero/NaN/negative amounts refused, negative fee refused.
+
+### Verification
+- `gradlew.bat :apps:firmwallet:assembleDebug :apps:firmwallet:testDebugUnitTest` -> BUILD SUCCESSFUL.
+- **Not installed or viewed on device this round.** The send form was not seen on screen.
+
+### Not built yet (remaining, in priority order)
+1. Visual check on an unlocked device (Throne, Metatron, Cumulus Mail and Sent, Spectre win rate, Firmwallet Send).
+2. Veil: real Tor/SOCKS proxy wiring, then flip torRoutingActive only when verified on a device.
+3. Architect, Fabric, Gnosis, Eidetic, Hrvst, Node hardening (see rounds 7-13 lists).
+4. Metatron session-store wiring test (needs Robolectric or an interface seam).
+
+### Not done on purpose
+- No merges, no deploys, no Play uploads, no keystores, no local.properties. Existing reference repos not edited. No installed app uninstalled or data cleared.

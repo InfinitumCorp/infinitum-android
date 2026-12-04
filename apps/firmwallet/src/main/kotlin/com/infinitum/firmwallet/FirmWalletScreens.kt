@@ -34,10 +34,14 @@ import com.infinitum.core.designsystem.VerticalGap
 import com.infinitum.core.wallet.TokenBalance
 import com.infinitum.core.wallet.WalletRepository
 
+/** Demo network fee for an ETH send, in ETH. Not a live gas estimate. */
+private const val DEMO_NETWORK_FEE_ETH = 0.0021
+
 @Composable
 fun WalletScreen(wallet: WalletRepository) {
     val balances by wallet.balances().collectAsState(initial = emptyList())
     val total = balances.sumOf { it.fiatValueUsd }
+    var showSend by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Wallet")
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -46,6 +50,13 @@ fun WalletScreen(wallet: WalletRepository) {
                 value = "$%,.2f".format(total),
                 caption = "Demo holdings. No chain connected.",
             )
+            InfinitumSecondaryButton(
+                text = if (showSend) "Hide send" else "Send ETH",
+                onClick = { showSend = !showSend },
+            )
+            if (showSend) {
+                SendForm(ethBalance = balances.firstOrNull { it.symbol == "ETH" }?.amount ?: 0.0)
+            }
         }
         LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
             items(balances, key = { it.symbol }) { token: TokenBalance ->
@@ -57,6 +68,54 @@ fun WalletScreen(wallet: WalletRepository) {
                 InfinitumDivider()
             }
         }
+    }
+}
+
+/**
+ * Review-only send form. It runs [WalletRules.checkSend] and shows the result.
+ * Nothing is signed, broadcast or stored.
+ */
+@Composable
+fun SendForm(ethBalance: Double) {
+    var amountText by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var review by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Demo send. Review only: nothing is signed or broadcast.",
+            color = InfinitumColors.Slate,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = it.filter { c -> c.isDigit() || c == '.' }.take(16) },
+            label = { Text("Amount in ETH") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it.take(42) },
+            label = { Text("Recipient 0x address") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = {
+                review = when (val r = WalletRules.checkSend(
+                    balance = ethBalance,
+                    amount = amountText.toDoubleOrNull() ?: 0.0,
+                    networkFee = DEMO_NETWORK_FEE_ETH,
+                    address = address,
+                )) {
+                    is RuleResult.Ok -> "Valid. %.6f ETH would remain after the demo fee. Not sent.".format(r.value)
+                    is RuleResult.Refused -> r.reason
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Ink),
+        ) { Text("Review send", color = InfinitumColors.PaperRaised) }
+        review?.let { Text(text = it, color = InfinitumColors.Slate, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

@@ -57,6 +57,24 @@ class WalletRulesTest {
     }
 
     @Test
+    fun sendAllowsExactlyBalanceWithFeeAndLeavesZero() {
+        val ok = WalletRules.checkSend(balance = 1.0, amount = 0.5, networkFee = 0.5, address = addr) as RuleResult.Ok
+        assertEquals(0.0, ok.value, 1e-12)
+    }
+
+    @Test
+    fun sendRefusesZeroNaNAndNegativeAmounts() {
+        assertTrue(WalletRules.checkSend(1.0, 0.0, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, Double.NaN, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, -0.5, 0.0, addr) is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendRefusesNegativeNetworkFee() {
+        assertTrue(WalletRules.checkSend(1.0, 0.1, -0.01, addr) is RuleResult.Refused)
+    }
+
+    @Test
     fun sendRefusesBadAddress() {
         assertFalse(WalletRules.isLikelyEvmAddress("0x123"))
         assertFalse(WalletRules.isLikelyEvmAddress("1111111111111111111111111111111111111111111"))
