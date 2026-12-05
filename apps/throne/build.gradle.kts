@@ -17,7 +17,7 @@ android {
 
         // Public values only. Override with -P or ~/.gradle/gradle.properties.
         buildConfigField("String", "CUMULUS_ISSUER", "\"${providers.gradleProperty("cumulus.issuer").getOrElse("https://id.cumuluscloud.app")}\"")
-        buildConfigField("String", "CUMULUS_CLIENT_ID", "\"node-android\"")
+        buildConfigField("String", "CUMULUS_CLIENT_ID", "\"throne-android\"")
         buildConfigField("String", "AMPLITUDE_API_KEY", "\"${providers.gradleProperty("amplitude.apiKey").getOrElse("")}\"")
     }
 
