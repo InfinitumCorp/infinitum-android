@@ -32,6 +32,11 @@ object WalletRules {
         amountIn: Double,
         feeBps: Int = DEFAULT_FEE_BPS,
     ): RuleResult<SwapQuote> {
+        // NaN fails every `<=` test, so check it before the range guards: otherwise a NaN
+        // reserve would flow into the quote and come back as an Ok result with a NaN amountOut.
+        if (reserveIn.isNaN() || reserveOut.isNaN() || reserveIn.isInfinite() || reserveOut.isInfinite()) {
+            return RuleResult.Refused("Pool has no liquidity.")
+        }
         if (reserveIn <= 0.0 || reserveOut <= 0.0) return RuleResult.Refused("Pool has no liquidity.")
         if (amountIn <= 0.0 || amountIn.isNaN() || amountIn.isInfinite()) {
             return RuleResult.Refused("Enter an amount above zero.")
@@ -66,7 +71,14 @@ object WalletRules {
         address: String,
     ): RuleResult<Double> {
         if (!isLikelyEvmAddress(address)) return RuleResult.Refused("Address does not look like 0x followed by 40 hex characters.")
-        if (amount <= 0.0 || amount.isNaN()) return RuleResult.Refused("Enter an amount above zero.")
+        if (amount <= 0.0 || amount.isNaN() || amount.isInfinite()) {
+            return RuleResult.Refused("Enter an amount above zero.")
+        }
+        // NaN fails the `<` comparisons below, so check it explicitly: NaN inputs must be refused,
+        // not silently turned into an Ok result carrying a NaN remaining balance.
+        if (networkFee.isNaN() || networkFee.isInfinite() || balance.isNaN() || balance.isInfinite()) {
+            return RuleResult.Refused("Enter valid amounts.")
+        }
         if (networkFee < 0.0) return RuleResult.Refused("Network fee cannot be negative.")
         if (amount + networkFee > balance) return RuleResult.Refused("Balance is too low to cover the amount and the network fee.")
         return RuleResult.Ok(balance - amount - networkFee)

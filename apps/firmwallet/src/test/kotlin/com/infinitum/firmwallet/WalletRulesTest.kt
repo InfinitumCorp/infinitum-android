@@ -29,6 +29,17 @@ class WalletRulesTest {
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, 0.0) is RuleResult.Refused)
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, -1.0) is RuleResult.Refused)
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, Double.NaN) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, 10.0, Double.POSITIVE_INFINITY) is RuleResult.Refused)
+    }
+
+    @Test
+    fun swapRefusesNaNOrInfiniteReserves() {
+        // NaN passes every <= comparison, so it must be refused explicitly rather than
+        // yielding an Ok quote with a NaN amountOut.
+        assertTrue(WalletRules.quoteSwap(Double.NaN, 10.0, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, Double.NaN, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(Double.POSITIVE_INFINITY, 10.0, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, Double.NEGATIVE_INFINITY, 1.0) is RuleResult.Refused)
     }
 
     @Test
@@ -67,6 +78,16 @@ class WalletRulesTest {
         assertTrue(WalletRules.checkSend(1.0, 0.0, 0.0, addr) is RuleResult.Refused)
         assertTrue(WalletRules.checkSend(1.0, Double.NaN, 0.0, addr) is RuleResult.Refused)
         assertTrue(WalletRules.checkSend(1.0, -0.5, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, Double.POSITIVE_INFINITY, 0.0, addr) is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendRefusesNaNOrInfiniteFeeAndBalance() {
+        // NaN/Infinity slip past range comparisons, so they must be refused explicitly.
+        assertTrue(WalletRules.checkSend(1.0, 0.1, Double.NaN, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(Double.NaN, 0.1, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, 0.1, Double.POSITIVE_INFINITY, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(Double.NEGATIVE_INFINITY, 0.1, 0.0, addr) is RuleResult.Refused)
     }
 
     @Test
