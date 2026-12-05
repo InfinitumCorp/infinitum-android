@@ -103,6 +103,12 @@ class ExecutionBoard(
         val item = find(itemId) ?: return BoardResult.Rejected("Unknown item")
         if (find(blockerId) == null) return BoardResult.Rejected("Unknown blocker")
         if (blockerId in item.blockedBy) return BoardResult.NoChange
+        // Adding itemId -> blockerId closes a waiting cycle whenever blockerId already waits,
+        // directly or transitively, on itemId. A cycle would keep both items out of DONE forever
+        // (each is blocked by the other) while also letting neither be removed. Refuse it.
+        if (itemId in closure(blockerId)) {
+            return BoardResult.Rejected("Blocking relationship would form a cycle")
+        }
         replace(item.copy(blockedBy = item.blockedBy + blockerId))
         log("\"${item.title}\" now waits on \"${find(blockerId)?.title}\"")
         return BoardResult.Ok
@@ -142,6 +148,19 @@ class ExecutionBoard(
     fun progressOf(projectId: String): Progress {
         val mine = itemsState.value.filter { it.projectId == projectId }
         return Progress(total = mine.size, done = mine.count { it.stage == Stage.DONE })
+    }
+
+    /** All ids that [fromId] waits on, directly or transitively (via blockedBy), including itself. */
+    private fun closure(fromId: String): Set<String> {
+        val seen = mutableSetOf<String>()
+        val stack = ArrayDeque<String>()
+        stack.addLast(fromId)
+        while (stack.isNotEmpty()) {
+            val current = stack.removeLast()
+            if (!seen.add(current)) continue
+            find(current)?.blockedBy?.forEach { stack.addLast(it) }
+        }
+        return seen
     }
 
     private fun find(id: String): WorkItem? = itemsState.value.firstOrNull { it.id == id }
