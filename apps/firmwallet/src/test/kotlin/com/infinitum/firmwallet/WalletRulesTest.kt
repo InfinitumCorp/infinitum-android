@@ -1,0 +1,116 @@
+package com.infinitum.firmwallet
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WalletRulesTest {
+
+    private val addr = "0x1111111111111111111111111111111111111111"
+
+    @Test
+    fun swapQuoteOnDeepPoolHasSmallImpact() {
+        val r = WalletRules.quoteSwap(reserveIn = 1_000_000.0, reserveOut = 1_000_000.0, amountIn = 100.0)
+        val ok = r as RuleResult.Ok
+        assertTrue(ok.value.amountOut > 99.0 && ok.value.amountOut < 100.0)
+        assertTrue(ok.value.priceImpactBps <= 1)
+        assertEquals(0.3, ok.value.feePaid, 1e-9)
+    }
+
+    @Test
+    fun swapRefusesEmptyPool() {
+        val r = WalletRules.quoteSwap(0.0, 10.0, 1.0)
+        assertTrue(r is RuleResult.Refused)
+    }
+
+    @Test
+    fun swapRefusesZeroOrNegativeAmount() {
+        assertTrue(WalletRules.quoteSwap(10.0, 10.0, 0.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, 10.0, -1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, 10.0, Double.NaN) is RuleResult.Refused)
+    }
+
+    @Test
+    fun swapRefusesLargePriceImpact() {
+        // Selling half the pool moves the price far more than 5%.
+        val r = WalletRules.quoteSwap(reserveIn = 100.0, reserveOut = 100.0, amountIn = 50.0)
+        assertTrue(r is RuleResult.Refused)
+    }
+
+    @Test
+    fun zeroFeeQuoteIsFeeFree() {
+        val ok = WalletRules.quoteSwap(1_000_000.0, 1_000_000.0, 10.0, feeBps = 0) as RuleResult.Ok
+        assertEquals(0.0, ok.value.feePaid, 1e-12)
+    }
+
+    @Test
+    fun sendLeavesBalanceAfterAmountAndFee() {
+        val ok = WalletRules.checkSend(balance = 2.0, amount = 1.5, networkFee = 0.1, address = addr) as RuleResult.Ok
+        assertEquals(0.4, ok.value, 1e-9)
+    }
+
+    @Test
+    fun sendRefusesWhenFeeNotCovered() {
+        val r = WalletRules.checkSend(balance = 1.0, amount = 0.95, networkFee = 0.1, address = addr)
+        assertTrue(r is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendAllowsExactlyBalanceWithFeeAndLeavesZero() {
+        val ok = WalletRules.checkSend(balance = 1.0, amount = 0.5, networkFee = 0.5, address = addr) as RuleResult.Ok
+        assertEquals(0.0, ok.value, 1e-12)
+    }
+
+    @Test
+    fun sendRefusesZeroNaNAndNegativeAmounts() {
+        assertTrue(WalletRules.checkSend(1.0, 0.0, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, Double.NaN, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, -0.5, 0.0, addr) is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendRefusesNegativeNetworkFee() {
+        assertTrue(WalletRules.checkSend(1.0, 0.1, -0.01, addr) is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendRefusesBadAddress() {
+        assertFalse(WalletRules.isLikelyEvmAddress("0x123"))
+        assertFalse(WalletRules.isLikelyEvmAddress("1111111111111111111111111111111111111111111"))
+        assertTrue(WalletRules.isLikelyEvmAddress("  $addr  "))
+        assertTrue(WalletRules.checkSend(1.0, 0.1, 0.0, "nope") is RuleResult.Refused)
+    }
+
+    @Test
+    fun watchlistNormalisesAndRejectsDuplicates() {
+        val w = TokenWatchlist()
+        assertEquals("ETH", (w.add("  eth ") as RuleResult.Ok).value)
+        assertTrue(w.add("ETH") is RuleResult.Refused)
+        assertEquals(listOf("ETH"), w.all())
+    }
+
+    @Test
+    fun watchlistRejectsBadSymbols() {
+        val w = TokenWatchlist()
+        assertTrue(w.add("   ") is RuleResult.Refused)
+        assertTrue(w.add("A".repeat(13)) is RuleResult.Refused)
+        assertTrue(w.add("US-DC") is RuleResult.Refused)
+    }
+
+    @Test
+    fun watchlistCapsAtMaximum() {
+        val w = TokenWatchlist()
+        repeat(TokenWatchlist.MAX_WATCHED) { w.add("T$it") }
+        assertTrue(w.add("EXTRA") is RuleResult.Refused)
+        assertEquals(TokenWatchlist.MAX_WATCHED, w.all().size)
+    }
+
+    @Test
+    fun watchlistRemove() {
+        val w = TokenWatchlist(listOf("sol", "eth"))
+        assertTrue(w.remove("SOL"))
+        assertFalse(w.remove("SOL"))
+        assertEquals(listOf("ETH"), w.all())
+    }
+}

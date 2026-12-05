@@ -6,3 +6,8 @@ local.properties
 .env
 .idea/
 *.iml
+*.apk
+*.aab
+.kotlin/
+.cxx/
+captures/

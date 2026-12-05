@@ -1,0 +1,113 @@
+package com.infinitum.core.support
+
+import com.infinitum.core.redact.PiiKind
+import com.infinitum.core.redact.PiiRedactor
+
+/**
+ * Builds a plain-text support bundle on the device, for the user to review and then share
+ * by hand. Nothing is uploaded and no network, disk or clock is touched here.
+ *
+ * Every section body is run through [PiiRedactor] before it is written, so e-mail addresses,
+ * phone numbers, IPv4 addresses and card-like numbers never reach the output. The whole bundle
+ * is capped at [MAX_BYTES]; sections that would overflow are cut and marked as truncated, and
+ * the header always stays intact.
+ */
+class SupportBundle private constructor(
+    private val header: Map<String, String>,
+    private val sections: List<Section>,
+) {
+
+    data class Section(val title: String, val body: String)
+
+    /** Result of [render]: the text plus what was removed, so the UI can say so honestly. */
+    data class Rendered(
+        val text: String,
+        val redactions: Map<PiiKind, Int>,
+        val truncatedSections: List<String>,
+    ) {
+        val byteSize: Int get() = text.toByteArray(Charsets.UTF_8).size
+    }
+
+    fun render(): Rendered {
+        val redactions = linkedMapOf<PiiKind, Int>()
+        val truncated = mutableListOf<String>()
+        val out = StringBuilder()
+
+        out.appendLine("# Infinitum support bundle")
+        header.forEach { (key, value) -> out.appendLine("$key: ${cleanLine(value)}") }
+        out.appendLine()
+
+        for (section in sections) {
+            // PiiRedactor refuses inputs over its own limit (returns ""), so cut the body first and
+            // report it as truncated rather than letting the whole section silently disappear.
+            val body = if (section.body.length > PiiRedactor.MAX_INPUT_CHARS) {
+                truncated += section.title
+                section.body.take(PiiRedactor.MAX_INPUT_CHARS)
+            } else {
+                section.body
+            }
+            val redacted = PiiRedactor.redact(body)
+            redacted.counts.forEach { (kind, n) -> redactions[kind] = (redactions[kind] ?: 0) + n }
+            val block = buildString {
+                appendLine("## ${cleanLine(section.title)}")
+                appendLine(redacted.text.trimEnd())
+                appendLine()
+            }
+            if (out.toByteSize() + block.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) {
+                out.append(block)
+            } else {
+                // Reserve the mark plus two newlines (one after the cut text, one after the mark).
+                val room = MAX_BYTES - out.toByteSize() - TRUNCATED_MARK.length - 2
+                if (room > 0) out.append(takeBytes(block, room)).append('\n')
+                out.append(TRUNCATED_MARK).append('\n')
+                if (section.title !in truncated) truncated += section.title
+                break
+            }
+        }
+        return Rendered(out.toString(), redactions.toMap(), truncated.toList())
+    }
+
+    class Builder {
+        private val header = linkedMapOf<String, String>()
+        private val sections = mutableListOf<Section>()
+
+        /** Adds a `key: value` line to the header. Blank keys are ignored. */
+        fun header(key: String, value: String) = apply {
+            if (key.isNotBlank()) header[cleanLine(key)] = value
+        }
+
+        /** Adds a section. Blank titles are ignored; blank bodies are kept as "(none)". */
+        fun section(title: String, body: String) = apply {
+            if (title.isNotBlank()) {
+                sections += Section(title, body.ifBlank { "(none)" })
+            }
+        }
+
+        fun build(): SupportBundle = SupportBundle(header.toMap(), sections.toList())
+    }
+
+    companion object {
+        /** Upper bound on the rendered bundle, in UTF-8 bytes. */
+        const val MAX_BYTES = 64 * 1024
+        const val TRUNCATED_MARK = "...[truncated: bundle size limit]"
+
+        fun builder(): Builder = Builder()
+
+        /** Single-line values: newlines and carriage returns become spaces so headers stay one line. */
+        internal fun cleanLine(value: String): String =
+            value.replace('\r', ' ').replace('\n', ' ').trim()
+
+        private fun StringBuilder.toByteSize(): Int = toString().toByteArray(Charsets.UTF_8).size
+
+        /** Returns the longest prefix of [text] whose UTF-8 encoding fits in [maxBytes]. */
+        internal fun takeBytes(text: String, maxBytes: Int): String {
+            if (maxBytes <= 0) return ""
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            if (bytes.size <= maxBytes) return text
+            var end = maxBytes
+            // Do not split a multi-byte UTF-8 sequence: back off while the next byte is a continuation byte.
+            while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
+            return String(bytes, 0, end, Charsets.UTF_8)
+        }
+    }
+}

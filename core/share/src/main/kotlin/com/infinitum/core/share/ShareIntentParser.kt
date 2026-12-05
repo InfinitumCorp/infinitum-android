@@ -1,0 +1,126 @@
+package com.infinitum.core.share
+
+/**
+ * Pure, offline interpretation of an incoming Android share (ACTION_SEND / ACTION_SEND_MULTIPLE).
+ *
+ * Nothing here touches Android types, the network or the disk. A host activity reads the intent
+ * extras and passes them in as plain values; this class decides what the app should do with them.
+ * Hostile or malformed input never throws: it becomes [ShareKind.NOTHING] or a trimmed, safe result.
+ *
+ * Only http and https links are ever reported as links. javascript:, file:, content:, intent: and
+ * any other scheme are dropped, so a shared string can never become a navigation to an unsafe target.
+ */
+enum class ShareKind { NOTHING, TEXT, LINK, IMAGE, FILES }
+
+data class ShareRequest(
+    val kind: ShareKind,
+    /** Sanitized shared text (control characters removed, capped at [ShareIntentParser.MAX_TEXT_CHARS]). */
+    val text: String,
+    /** First safe http(s) link found in [text], or null. */
+    val link: String?,
+    /** Number of accepted stream items (images or files), capped at [ShareIntentParser.MAX_ITEMS]. */
+    val itemCount: Int,
+    /** Stream items beyond the cap that were ignored. */
+    val droppedItems: Int,
+)
+
+object ShareIntentParser {
+
+    const val ACTION_SEND = "android.intent.action.SEND"
+    const val ACTION_SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE"
+
+    const val MAX_TEXT_CHARS = 4_000
+    const val MAX_ITEMS = 10
+    const val MAX_LINK_CHARS = 2_048
+
+    private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+    private val trailingPunctuation = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}')
+
+    /**
+     * Decides what a share means.
+     *
+     * @param action the intent action, e.g. [ACTION_SEND]. Anything else yields [ShareKind.NOTHING].
+     * @param extraText the EXTRA_TEXT string, or null.
+     * @param streamMimeTypes one MIME type per shared stream (empty when text only).
+     */
+    fun parse(
+        action: String?,
+        extraText: String?,
+        streamMimeTypes: List<String?> = emptyList(),
+    ): ShareRequest {
+        if (action != ACTION_SEND && action != ACTION_SEND_MULTIPLE) {
+            return nothing()
+        }
+
+        val text = sanitizeText(extraText)
+        val link = firstSafeLink(text)
+        val accepted = streamMimeTypes.take(MAX_ITEMS)
+        val dropped = (streamMimeTypes.size - accepted.size).coerceAtLeast(0)
+
+        if (accepted.isNotEmpty()) {
+            val allImages = accepted.all { isImage(it) }
+            return ShareRequest(
+                kind = if (allImages) ShareKind.IMAGE else ShareKind.FILES,
+                text = text,
+                link = link,
+                itemCount = accepted.size,
+                droppedItems = dropped,
+            )
+        }
+
+        if (text.isEmpty()) return nothing()
+
+        return ShareRequest(
+            kind = if (link != null) ShareKind.LINK else ShareKind.TEXT,
+            text = text,
+            link = link,
+            itemCount = 0,
+            droppedItems = 0,
+        )
+    }
+
+    /** Removes control characters except newline and tab, trims, and caps the length. */
+    fun sanitizeText(raw: String?): String {
+        if (raw.isNullOrEmpty()) return ""
+        val cleaned = buildString(raw.length) {
+            for (ch in raw) {
+                val keep = ch == '\n' || ch == '\t' || !ch.isISOControl()
+                if (keep) append(ch)
+            }
+        }.trim()
+        return if (cleaned.length <= MAX_TEXT_CHARS) cleaned else cleaned.substring(0, MAX_TEXT_CHARS).trimEnd()
+    }
+
+    /**
+     * Returns the first http(s) URL in [text], with trailing sentence punctuation removed,
+     * or null when there is none or it is too long or has no host.
+     */
+    fun firstSafeLink(text: String): String? {
+        if (text.isEmpty()) return null
+        for (match in urlRegex.findAll(text)) {
+            val candidate = match.value.trimEnd(*trailingPunctuation)
+            if (isSafeHttpUrl(candidate)) return candidate
+        }
+        return null
+    }
+
+    fun isSafeHttpUrl(url: String): Boolean {
+        if (url.isEmpty() || url.length > MAX_LINK_CHARS) return false
+        val lower = url.lowercase()
+        val schemeEnd = when {
+            lower.startsWith("https://") -> 8
+            lower.startsWith("http://") -> 7
+            else -> return false
+        }
+        val rest = url.substring(schemeEnd)
+        val host = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (host.isEmpty() || host.startsWith('.') || host.endsWith('.')) return false
+        if (url.any { it.isWhitespace() || it.isISOControl() }) return false
+        return host.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == ':' || it == '[' || it == ']' || it == '_' }
+    }
+
+    private fun isImage(mimeType: String?): Boolean =
+        mimeType != null && mimeType.lowercase().startsWith("image/")
+
+    private fun nothing() = ShareRequest(ShareKind.NOTHING, "", null, 0, 0)
+}

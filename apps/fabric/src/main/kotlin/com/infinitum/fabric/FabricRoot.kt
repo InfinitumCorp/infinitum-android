@@ -1,0 +1,126 @@
+package com.infinitum.fabric
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.infinitum.core.auth.AuthState
+import com.infinitum.core.auth.SignInScreen
+import com.infinitum.core.designsystem.InfinitumColors
+
+/** Top-level destinations. The sign-in route is only reachable while signed out. */
+enum class FabricRoute(val path: String, val label: String) {
+    SignIn("signin", "Sign in"),
+    Chats("chats", "Chats"),
+    Calls("calls", "Calls"),
+    Settings("settings", "Settings");
+
+    companion object {
+        val tabs = listOf(Chats, Calls, Settings)
+    }
+}
+
+@Composable
+fun FabricRoot(container: FabricContainer) {
+    val navController = rememberNavController()
+    val authState by container.auth.state.collectAsState()
+    val signedIn = authState is AuthState.SignedIn
+    val backStack by navController.currentBackStackEntryAsState()
+    val current = backStack?.destination?.route ?: FabricRoute.SignIn.path
+
+    // Page views only, per Infinitum analytics rules.
+    LaunchedEffect(current) {
+        container.analytics.pageView(current)
+    }
+
+    LaunchedEffect(signedIn) {
+        val target = if (signedIn) FabricRoute.Chats.path else FabricRoute.SignIn.path
+        if (current != target) {
+            navController.navigate(target) {
+                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = InfinitumColors.Paper,
+        bottomBar = {
+            if (signedIn) FabricBottomBar(navController = navController, current = current)
+        },
+    ) { padding ->
+        FabricNavHost(
+            navController = navController,
+            container = container,
+            startPath = if (signedIn) FabricRoute.Chats.path else FabricRoute.SignIn.path,
+            padding = padding,
+        )
+    }
+}
+
+@Composable
+private fun FabricNavHost(
+    navController: NavHostController,
+    container: FabricContainer,
+    startPath: String,
+    padding: PaddingValues,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = startPath,
+        modifier = Modifier.fillMaxSize().padding(padding),
+    ) {
+        composable(FabricRoute.SignIn.path) {
+            SignInScreen(
+                auth = container.auth,
+                productName = "Fabric",
+                onSignedIn = {},
+            )
+        }
+        composable(FabricRoute.Chats.path) {
+            ChatsScreen(repository = container.conversations)
+        }
+        composable(FabricRoute.Calls.path) { CallsScreen() }
+        composable(FabricRoute.Settings.path) { FabricSettingsScreen(container = container) }
+    }
+}
+
+@Composable
+private fun FabricBottomBar(navController: NavHostController, current: String) {
+    NavigationBar(containerColor = InfinitumColors.PaperRaised) {
+        FabricRoute.tabs.forEach { route ->
+            NavigationBarItem(
+                selected = current == route.path,
+                onClick = {
+                    navController.navigate(route.path) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                icon = { Text(text = route.label.first().toString()) },
+                label = { Text(text = route.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = InfinitumColors.Accent,
+                    selectedTextColor = InfinitumColors.Accent,
+                    indicatorColor = InfinitumColors.Paper,
+                ),
+            )
+        }
+    }
+}
