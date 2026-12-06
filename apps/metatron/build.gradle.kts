@@ -66,6 +66,7 @@ dependencies {
     implementation(project(":core:ai"))
     implementation(project(":core:analytics"))
     implementation(project(":core:session"))
+    implementation(project(":core:crashlog"))
 
     testImplementation(libs.junit)
 }
