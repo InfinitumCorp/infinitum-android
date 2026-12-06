@@ -1,70 +1,66 @@
-# Security: encryption at rest (inf512-v1) — infinitum-android
+# Security: encryption at rest (inf512-v1)
 
-**There is no "AES-512".** inf512-v1 means *512-bit key material*: a 64-byte master key,
-AES-256-XTS (which consumes a 512-bit key as two 256-bit halves), AES-256-GCM, and
-SHA-512-based HKDF/HMAC. Envelope format and primitives are the frozen reference from
-`InfinitumCorp/infinitum-crypto` @ `6d7b775` (see `third_party/UPSTREAM.md`); the shared
-vectors in `crypto/src/test/resources/inf512/inf512-v1.json` are the contract and are
-verified on every build.
+**There is no "AES-512".** This repo implements **inf512-v1** — *512-bit key material*: a
+512-bit master key, AES-256-GCM, AES-256-XTS (which consumes a 512-bit key as two 256-bit
+halves), HKDF-SHA-512 and HMAC-SHA-512. Never write "AES-512" or "FIPS validated" anywhere.
 
-## What is covered, and where
+Reference implementation: vendored **unmodified, byte-identical** from
+`InfinitumCorp/infinitum-crypto` @ `6d7b7751354059ee594cf3635e9cdf07780da371`
+(see `third_party/UPSTREAM.md`). The frozen envelope
+`INF5 | ver=1 | alg | kdf=1 | flags=0 | salt(32) | nonce(12)/tweak(16) | ct | tag(16)/mac(64)`
+and the shared known-answer vectors (`crypto/src/test/resources/inf512/inf512-v1.json`)
+are the contract; CI-relevant tests fail on any drift.
 
-| Data | Path | Scheme |
-|---|---|---|
-| Records, messages, tokens, prefs/config values | `crypto/.../Inf5Codec.seal/open` → vendored `Inf5` | AES-256-GCM, fresh 96-bit nonce, HKDF-SHA-512 subkey per envelope (fresh 32-byte salt), AAD = header + info |
-| Files, local DB pages, blobs ≥ 16 bytes | `crypto/.../Inf5Codec.sealFile/openFile` → vendored `Xts` | AES-256-XTS + HMAC-SHA-512 over header/salt/tweak/ciphertext/info, MAC verified before decryption; sector AND file id bound into the HKDF info string |
-| Master key at rest | `crypto/.../Inf512MasterProvider`, `Inf512MasterVault` | 64 random bytes (`Inf5.randomMaster()`), wrapped by a non-exportable AndroidKeyStore AES-256-GCM key, persisted under `<filesDir>/inf512/master.bin` ("IFM1" layout). The unwrapped master is never written to disk or logged. |
+## What is covered
 
-Every seal binds purpose + record/file id (+ sector for files) into
-`info = "inf512-v1|infinitum-android|<purpose>|<id>"` per the work definition.
+| Data | Where | Scheme | Code |
+|---|---|---|---|
+| Records, tokens, prefs, config values | any module consuming `:crypto` | AES-256-GCM envelope, record id bound into HKDF info | `crypto/.../Inf5Codec.seal/open` over vendored `Inf5.kt` |
+| Files, local DB pages (>= 16 bytes) | any module consuming `:crypto` | AES-256-XTS + HMAC-SHA-512, sector/offset as tweak, MAC verified before decryption | `crypto/.../Inf5Codec.sealFile/openFile` over vendored `Xts.kt` |
+| Legacy/plaintext blobs | read-or-write migration | sealed once via GCM; already-sealed data passes through untouched | `Inf5Codec.migrateToGcm` |
+| Device master key (64 bytes) | one per device | generated with `randomMaster()`, wrapped by an AndroidKeyStore AES-256-GCM key, persisted at `<filesDir>/inf512/master.bin` ("IFM1" layout) | `crypto/.../Inf512MasterProvider.kt`, `Inf512MasterVault` |
 
-## Tests (the contract)
+The master never appears on disk unwrapped and is never logged. Product code uses only
+`Inf5Codec.create { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
+the primitives are not meant to be called directly by app modules.
 
-`:crypto:testDebugUnitTest`, 32 tests:
-known-answer vectors from the shared JSON (byte-exact envelopes, proving Kotlin ↔ Node/OpenSSL
-parity), round-trip through `Inf5Codec` (the real call path), single-byte tamper must fail,
-wrong key / wrong purpose / wrong record id / wrong sector must fail, migration idempotency,
-corrupt-master-file rejection, and the no-master plaintext fallback.
+## Tests (all must stay green)
 
-Run: `gradlew.bat :crypto:testDebugUnitTest`
+- Known-answer vectors against the frozen JSON (SHA-512, HMAC-SHA-512, HKDF, GCM envelopes,
+  XTS raw, XTS envelopes) — `VectorsTest`.
+- Round-trip through the real call path (`Inf5Codec`, not just primitives), tamper
+  (single flipped byte → must fail), wrong key / wrong record id / wrong purpose /
+  wrong sector, migration of plaintext, idempotent re-migration, and the no-master
+  plaintext fallback — `Inf5CodecTest`, `Inf512MasterProviderTest`.
 
-## Master-key storage, loss, and rotation
+## Master-key storage and rotation
 
-- One master per device/user, provisioned on first use.
-- Backed by AndroidKeyStore hardware protection where available; StrongBox is used when the
-  vendor enables it by default. Losing the AndroidKeyStore key (factory reset, keystore
-  invalidation) loses the master and therefore every envelope sealed under it — accepted
-  trade-off for at-rest confidentiality. A corrupt master file is rejected, not silently
-  re-provisioned (a silent reset would pretend old data is readable when it never will be).
-- Rotation of *envelope* keys is automatic (fresh salt ⇒ fresh subkey per envelope). Rotation of
-  the *master* itself (re-sealing everything under a new master) is not implemented yet; it needs
-  an online pass over all stored envelopes and lands with the first feature that stores enough
-  data to need it.
-
-## Migration
-
-Legacy/plaintext rows are migrated on read/write through `Inf5Codec.migrateToGcm`: plaintext in
-→ GCM envelope out; anything with a valid INF5 header passes through untouched. Inherited caveat
-(from upstream): plaintext that coincidentally begins with a valid 8-byte INF5 header would be
-skipped — call migration only on data you know is legacy or current. While a device has no
-master key configured, writes stay plaintext (one logged warning) so behaviour is unchanged;
-such legacy blobs are returned as-is on read even after a master later exists.
+- **Storage:** AndroidKeyStore key alias `inf512-master-wrap` (AES-256-GCM, hardware-backed
+  where available). It wraps/unwraps the 64-byte inf512 master, which lives only in memory.
+- **Rotation:** re-wrap only. Rotating the keystore key does not change the inf512 master,
+  so existing envelopes remain readable. Re-provisioning a *new* master invalidates every
+  existing envelope under it — treat that as a data reset, migrating per-record only if the
+  old master can still be recovered. There is deliberately no silent re-provision: if the
+  stored blob cannot be unwrapped, provisioning returns null rather than minting a new key.
+- **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
+  logs ONE warning (`Inf512Master` tag). No behaviour change when no master is configured.
 
 ## What is deliberately NOT covered
 
-- **Transport/TLS** — network traffic is out of scope here.
-- **Searchable/indexed fields** — any field you need to query in SQL stays plaintext by design.
-- **Third-party internals** — data inside SDK-managed stores we do not control.
-- **Key compromise in a running process**, metadata (sizes, timing, info strings), screenshots,
-  backups exported by the user to unencrypted destinations.
-- **Multi-user/org keys on one device** — currently one device-scoped master; per-user keys land
-  with multi-account support.
-- FIPS: nothing here is validated; do not claim it.
+- Transport/TLS and network traffic at large — out of scope here.
+- Searchable fields: anything you need to query in SQL stays plaintext; GCM envelopes are
+  opaque. Derive purpose-specific subkeys via `Inf5.hkdfSha512` if needed later.
+- Cross-envelope rollback/reordering: HMAC authenticates each envelope; an attacker with
+  write access can still swap two whole valid envelopes. Bind ids into info and keep a
+  manifest if that matters to a given product module.
+- Keys in a compromised running process, metadata (sizes, timing), third-party SDK internals,
+  and anything written by modules that do not route through `:crypto`.
+- Robolectric covers file/wrap logic on the JVM; real-device AndroidKeyStore behaviour is
+  exercised by instrumented tests in-app (not run by this repo's JVM suite).
 
-## Known limits
+## Wiring status
 
-- XTS alone gives confidentiality only; the HMAC layer covers each envelope but does not stop an
-  attacker replacing a whole file with an older valid one (rollback). Bind timestamps into ids if
-  that matters.
-- Random 96-bit GCM nonces are safe for ~2^32 messages per subkey; fresh salt per envelope keeps
-  each one under its own subkey.
+This branch establishes the `:crypto` library and the keystore-backed master provider plus
+codec facade, proven end-to-end by the placeholder `:app`. Application modules as they land
+(auth/Cumulus ID, wallet, AI client) MUST persist user data through this facade; that wiring
+lands with each module.
