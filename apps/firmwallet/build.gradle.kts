@@ -63,6 +63,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:wallet"))
     implementation(project(":core:analytics"))
+    implementation(project(":core:crashlog"))
 
     testImplementation(libs.junit)
 }

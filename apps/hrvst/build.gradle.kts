@@ -60,6 +60,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:auth"))
     implementation(project(":core:network"))
+    implementation(project(":core:crashlog"))
 
     testImplementation(libs.junit)
 }

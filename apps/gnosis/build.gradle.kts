@@ -62,6 +62,7 @@ dependencies {
     implementation(project(":core:auth"))
     implementation(project(":core:network"))
     implementation(project(":core:analytics"))
+    implementation(project(":core:crashlog"))
 
     testImplementation(libs.junit)
 }
