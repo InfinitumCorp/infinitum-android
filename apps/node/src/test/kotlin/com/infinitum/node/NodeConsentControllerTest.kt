@@ -43,4 +43,11 @@ class NodeConsentControllerTest {
         assertEquals(store.saved, reported)
         assertEquals(consent.answers.value, reported)
     }
+
+    @Test
+    fun restoredOutOfRangeLimitsAreClampedFromTheStart() {
+        val repo = FakeNodeRepository(SharingSettings(enabled = false, maxGuests = 9999, capMbps = -5))
+        assertEquals(NodeRules.clampGuests(9999), repo.sharing.value.maxGuests)
+        assertEquals(NodeRules.clampCap(-5), repo.sharing.value.capMbps)
+    }
 }

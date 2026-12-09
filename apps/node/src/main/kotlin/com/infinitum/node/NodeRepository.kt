@@ -81,7 +81,8 @@ class FakeNodeRepository(
             CommunityNetwork("demo-3", "Demo lobby", "5 GHz", -74, secured = true),
         ),
     )
-    private val sharingStore = MutableStateFlow(initialSharing)
+    // Restored settings may come from old or damaged storage: keep the limits in range from the start.
+    private val sharingStore = MutableStateFlow(clamped(initialSharing))
 
     override val networks: StateFlow<List<CommunityNetwork>> = networkStore
     override val sharing: StateFlow<SharingSettings> = sharingStore
@@ -91,14 +92,16 @@ class FakeNodeRepository(
     }
 
     override fun setSharing(settings: SharingSettings) {
-        sharingStore.value = settings.copy(
-            maxGuests = NodeRules.clampGuests(settings.maxGuests),
-            capMbps = NodeRules.clampCap(settings.capMbps),
-        )
+        sharingStore.value = clamped(settings)
         persist(sharingStore.value)
     }
 
     companion object {
+        private fun clamped(settings: SharingSettings) = settings.copy(
+            maxGuests = NodeRules.clampGuests(settings.maxGuests),
+            capMbps = NodeRules.clampCap(settings.capMbps),
+        )
+
         val DEFAULT_SHARING = SharingSettings(enabled = false, maxGuests = 3, capMbps = 20)
     }
 }
