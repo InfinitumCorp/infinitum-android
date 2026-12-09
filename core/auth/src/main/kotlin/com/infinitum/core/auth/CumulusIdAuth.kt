@@ -1,15 +1,20 @@
 package com.infinitum.core.auth
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import com.infinitum.core.network.HttpClient
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.SecureRandom
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -111,20 +116,32 @@ class CumulusIdAuth(
     suspend fun completeSignIn(callbackUri: String): AuthState {
         val params = parseCallbackQuery(callbackUri)
         val expected = pending ?: restoredPending()
-        pending = null
-        store.clearPending()
         // A redirect delivered again with no sign-in in flight (for example the launch intent
         // re-read after a rotation) must not knock an already signed-in person out.
         val current = mutableState.value
         if (expected == null && current is AuthState.SignedIn) return current
-        val error = params["error"]
-        if (error != null) return fail("Cumulus ID returned: ${safeErrorCode(error)}")
         val code = params["code"]
         val state = params["state"]
-        if (expected == null || state != expected.state) return fail("Sign-in state did not match. Try again.")
+        // The callback scheme can be fired by any app or web page. Only a redirect carrying the
+        // state of the sign-in in flight consumes it; a forged or stale one leaves it in place, so
+        // the genuine redirect that follows still completes.
+        val stateMatches = expected != null && state == expected.state
+        if (stateMatches || expected == null) {
+            pending = null
+            store.clearPending()
+        }
+        val error = params["error"]
+        if (error != null) return fail("Cumulus ID returned: ${safeErrorCode(error)}")
+        if (!stateMatches || expected == null) return fail("Sign-in state did not match. Try again.")
         if (code.isNullOrBlank()) return fail("No authorization code was returned.")
+        // The single-use code is spent once the exchange starts. Finish it even if the caller's
+        // scope is cancelled (rotation, activity finishing), so the session is not lost.
+        return withContext(NonCancellable) { exchangeAndStore(code, expected.verifier) }
+    }
+
+    private suspend fun exchangeAndStore(code: String, verifier: String): AuthState {
         return try {
-            val token = exchanger.exchange(config, code, expected.verifier)
+            val token = exchanger.exchange(config, code, verifier)
             if (token.accessToken.isBlank()) return fail("Cumulus ID returned an empty access token.")
             // A negative or absurd expires_in must not overflow into a session that never (or already) expires.
             val ttlSeconds = token.expiresInSeconds.coerceIn(0L, MAX_TTL_SECONDS)
@@ -139,6 +156,16 @@ class CumulusIdAuth(
         } catch (e: Exception) {
             fail("Could not finish sign-in: ${e.message ?: e::class.simpleName}")
         }
+    }
+
+    /**
+     * The authorization page could not be opened (no browser installed or enabled). Drops the
+     * sign-in in flight and reports why, instead of leaving the screen stuck in Pending.
+     */
+    fun browserUnavailable(): AuthState {
+        pending = null
+        store.clearPending()
+        return fail("No browser is available to open Cumulus ID. Enable a browser and try again.")
     }
 
     fun signOut() {
@@ -244,10 +271,26 @@ class CumulusIdAuth(
         private fun decodeOrNull(raw: String): String? =
             try { URLDecoder.decode(raw, "UTF-8") } catch (e: IllegalArgumentException) { null }
 
-        /** Opens the authorization URL in a Chrome Custom Tab. */
-        fun launch(context: Context, authorizeUrl: String) {
-            CustomTabsIntent.Builder().setShowTitle(true).build()
-                .launchUrl(context, Uri.parse(authorizeUrl))
+        /**
+         * Opens the authorization URL in a Custom Tab, falling back to any browser. Returns false
+         * when nothing can open it; the caller should then call [browserUnavailable].
+         */
+        fun launch(context: Context, authorizeUrl: String): Boolean {
+            val uri = Uri.parse(authorizeUrl)
+            try {
+                CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+                return true
+            } catch (e: ActivityNotFoundException) {
+                // No Custom Tabs provider; try a plain browser below.
+            }
+            return try {
+                val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+                if (context !is Activity) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(view)
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            }
         }
     }
 }

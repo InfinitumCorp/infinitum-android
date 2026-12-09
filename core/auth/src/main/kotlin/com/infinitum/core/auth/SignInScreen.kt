@@ -62,12 +62,16 @@ fun SignInScreen(
         VerticalGap(32)
         InfinitumPrimaryButton(
             text = "Sign in with Cumulus ID",
-            onClick = { CumulusIdAuth.launch(context, auth.beginSignIn(createAccount = false)) },
+            onClick = {
+                if (!CumulusIdAuth.launch(context, auth.beginSignIn(createAccount = false))) auth.browserUnavailable()
+            },
         )
         VerticalGap(12)
         InfinitumSecondaryButton(
             text = "Create a Cumulus ID",
-            onClick = { CumulusIdAuth.launch(context, auth.beginSignIn(createAccount = true)) },
+            onClick = {
+                if (!CumulusIdAuth.launch(context, auth.beginSignIn(createAccount = true))) auth.browserUnavailable()
+            },
         )
         VerticalGap(16)
         when (state) {

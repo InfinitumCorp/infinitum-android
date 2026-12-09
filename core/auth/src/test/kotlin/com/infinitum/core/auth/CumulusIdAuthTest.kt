@@ -1,5 +1,6 @@
 package com.infinitum.core.auth
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -237,6 +238,64 @@ class CumulusIdAuthTest {
         val auth = CumulusIdAuth(config, FakeExchanger(), store)
         auth.beginSignIn(createAccount = false)
         auth.signOut()
+        assertNull(store.pendingRecord)
+    }
+
+    @Test
+    fun forgedRedirectDoesNotConsumeTheSignInInFlight() = runBlocking {
+        val store = PersistingStore()
+        val exchanger = FakeExchanger(TokenResult("at", null, 60))
+        val auth = CumulusIdAuth(config, exchanger, store)
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        // Another app fires the callback scheme with a wrong state, or a stateless error.
+        assertTrue(auth.completeSignIn("com.infinitum.metatron://callback?code=evil&state=forged") is AuthState.Failed)
+        assertTrue(auth.completeSignIn("com.infinitum.metatron://callback?error=access_denied") is AuthState.Failed)
+        assertNull(exchanger.lastVerifier)
+        assertNotNull(store.pendingRecord)
+        // The genuine redirect still completes.
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state")
+        assertTrue(result is AuthState.SignedIn)
+        assertNull(store.pendingRecord)
+    }
+
+    @Test
+    fun matchingProviderErrorConsumesTheSignIn() = runBlocking {
+        val store = PersistingStore()
+        val auth = CumulusIdAuth(config, FakeExchanger(), store)
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?error=access_denied&state=$state")
+        assertEquals(AuthState.Failed("Cumulus ID returned: access_denied"), result)
+        assertNull(store.pendingRecord)
+    }
+
+    @Test
+    fun exchangeFinishesEvenWhenCallerIsCancelled() = runBlocking {
+        val store = PersistingStore()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : TokenExchanger {
+            override suspend fun exchange(config: CumulusIdConfig, code: String, verifier: String): TokenResult {
+                gate.await()
+                return TokenResult("at", null, 60)
+            }
+        }
+        val auth = CumulusIdAuth(config, slow, store)
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        val job = launch { auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state") }
+        kotlinx.coroutines.yield()
+        job.cancel() // activity destroyed mid-exchange
+        gate.complete(Unit)
+        job.join()
+        assertTrue(auth.state.value is AuthState.SignedIn)
+        assertEquals("at", store.session?.accessToken)
+    }
+
+    @Test
+    fun browserUnavailableDropsPendingAndFails() {
+        val store = PersistingStore()
+        val auth = CumulusIdAuth(config, FakeExchanger(), store)
+        auth.beginSignIn(createAccount = false)
+        assertTrue(auth.browserUnavailable() is AuthState.Failed)
+        assertTrue(auth.state.value is AuthState.Failed)
         assertNull(store.pendingRecord)
     }
 }
