@@ -84,7 +84,8 @@ class DriveLibrary(
             return DriveResult.Rejected("\"$name\" already exists here.")
         }
         // Compare against the space left so a huge size cannot overflow past the quota check.
-        if (sizeBytes > quotaBytes - usedBytes()) {
+        // An empty item (a folder) never needs space, even on a drive that is already over quota.
+        if (sizeBytes > 0 && sizeBytes > quotaBytes - usedBytes()) {
             return DriveResult.Rejected("Not enough storage. Free up space or upgrade the plan.")
         }
         val id = nextId()
@@ -109,6 +110,8 @@ class DriveLibrary(
         name.isBlank() -> "Name cannot be empty."
         name.length > MAX_NAME_LENGTH -> "Name is longer than $MAX_NAME_LENGTH characters."
         name.contains('/') -> "Name cannot contain a slash."
+        name.any { it.isISOControl() } -> "Name cannot contain control characters."
+        name == "." || name == ".." -> "Name cannot be \".\" or \"..\"."
         else -> null
     }
 

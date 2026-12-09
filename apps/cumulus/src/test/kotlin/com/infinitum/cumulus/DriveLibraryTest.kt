@@ -36,6 +36,24 @@ class DriveLibraryTest {
     }
 
     @Test
+    fun controlCharacterAndDotNamesAreRejected() {
+        val lib = library()
+        assertTrue(lib.addFolder(null, "a\nb") is DriveResult.Rejected)
+        assertTrue(lib.addFile(null, "x\r\nDeleted everything", 1) is DriveResult.Rejected)
+        assertTrue(lib.addFolder(null, ".") is DriveResult.Rejected)
+        assertTrue(lib.addFolder(null, "..") is DriveResult.Rejected)
+        assertTrue(lib.rename("docs", "a\u0000b") is DriveResult.Rejected)
+        assertEquals(DriveResult.Ok, lib.addFolder(null, ".config"))
+    }
+
+    @Test
+    fun emptyFolderCanBeAddedOnADriveOverQuota() {
+        val lib = library(quota = 50L) // the loaded items already use 100 bytes
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "Archive"))
+        assertTrue(lib.addFile(null, "one.bin", 1) is DriveResult.Rejected)
+    }
+
+    @Test
     fun siblingNamesAreUniqueIgnoringCase() {
         val lib = library()
         assertTrue(lib.addFile("docs", "brief.PDF", 10) is DriveResult.Rejected)
