@@ -1,5 +1,6 @@
 package com.infinitum.core.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /** One message in a conversation with an assistant. */
@@ -16,6 +17,18 @@ data class AiReply(val text: String, val model: String)
  */
 interface AiClient {
     suspend fun reply(history: List<ChatMessage>): AiReply
+}
+
+/**
+ * [AiClient.reply] that never crashes the caller: any failure (network, parsing, provider error)
+ * returns null so a screen can recover. Cancellation (the screen closed) is passed on as usual.
+ */
+suspend fun AiClient.replyOrNull(history: List<ChatMessage>): AiReply? = try {
+    reply(history)
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
 }
 
 /** Deterministic stub for UI work and tests. Echoes the last user message with a canned lead-in. */

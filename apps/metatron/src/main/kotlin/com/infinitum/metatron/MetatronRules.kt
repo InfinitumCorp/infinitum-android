@@ -3,7 +3,7 @@ package com.infinitum.metatron
 import com.infinitum.core.ai.AiClient
 import com.infinitum.core.ai.AiReply
 import com.infinitum.core.ai.ChatMessage
-import kotlinx.coroutines.CancellationException
+import com.infinitum.core.ai.replyOrNull
 
 /** A command the user runs from the Metatron dashboard. Demo data only in this build. */
 data class MetatronCommand(
@@ -58,11 +58,6 @@ object MetatronRules {
      * Asks [assistant] for a reply. Any failure (network, parsing, a provider error) returns null
      * instead of crashing the app; cancellation (the screen closed) is passed on as usual.
      */
-    suspend fun safeReply(assistant: AiClient, history: List<ChatMessage>): AiReply? = try {
-        assistant.reply(history)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    suspend fun safeReply(assistant: AiClient, history: List<ChatMessage>): AiReply? =
+        assistant.replyOrNull(history)
 }

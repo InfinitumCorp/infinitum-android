@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.infinitum.core.ai.AiClient
 import com.infinitum.core.ai.ChatMessage
+import com.infinitum.core.ai.replyOrNull
 import com.infinitum.core.auth.AuthState
 import com.infinitum.core.designsystem.InfinitumColors
 import com.infinitum.core.designsystem.InfinitumDivider
@@ -106,12 +107,22 @@ fun ConsoleScreen(assistant: AiClient) {
                 onClick = {
                     val text = draft.trim()
                     draft = ""
-                    transcript += ChatMessage(ChatMessage.Role.USER, text)
+                    val sent = ChatMessage(ChatMessage.Role.USER, text)
+                    transcript += sent
                     busy = true
                     scope.launch {
-                        val reply = assistant.reply(transcript.toList())
-                        transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
-                        busy = false
+                        try {
+                            val reply = assistant.replyOrNull(transcript.toList())
+                            if (reply != null) {
+                                transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
+                            } else {
+                                // The assistant failed: take the instruction back so it can be sent again.
+                                transcript.remove(sent)
+                                if (draft.isEmpty()) draft = text
+                            }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Accent),
