@@ -30,6 +30,20 @@ class VeilRulesTest {
     }
 
     @Test
+    fun bareHostWithPortIsNotMistakenForAScheme() {
+        assertEquals("https://example.com:8443/path", opened("example.com:8443/path"))
+        assertEquals("https://example.com:8443", opened("example.com:8443"))
+    }
+
+    @Test
+    fun schemeLikeInputsStayRefused() {
+        refused("javascript:alert(1)")
+        refused("file:///etc/hosts")
+        refused("intent://x.example#Intent;end")
+        refused("data:text/html,hi")
+    }
+
+    @Test
     fun explicitHttpIsUpgradedToHttps() {
         assertEquals("https://example.com/", opened("http://example.com/"))
     }

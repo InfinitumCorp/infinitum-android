@@ -34,6 +34,9 @@ object VeilRules {
         if (text.isEmpty()) return NavDecision.Refused("Enter an address or a search.")
         if (text.length > MAX_URL_LENGTH) return NavDecision.Refused("That input is too long.")
 
+        // "example.com:8443/path" is a host with a port, not a URL with the scheme "example.com".
+        if (hostPattern.matches(text) && !text.contains("://")) return checkedOpen("https://$text")
+
         val scheme = schemePattern.find(text)?.groupValues?.get(1)?.lowercase()
         if (scheme != null) {
             if (scheme != "http" && scheme != "https") {
