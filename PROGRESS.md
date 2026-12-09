@@ -1940,6 +1940,14 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Veil:** if the page's renderer process crashes or is killed for memory, Veil now replaces the browser view instead of the whole app closing.
 - **Metatron:** a dark-mode, locale or font-size change no longer restarts the idle-lock clock. Before, these changes could postpone the idle lock indefinitely without any touch.
 - **Sign-in:** if the same redirect arrives twice while the code exchange is still running, the screen no longer flashes Failed.
+- **Sign-in (all 13 apps):** the Cumulus ID redirect now returns to the app screen that is already open (`launchMode="singleTask"`). Before, the redirect stacked a second copy of the screen on top of the sign-in tab, and Back led to a stale sign-in page. Checked on the test phone.
+- **Node:** the Wi-Fi scan permission prompt now appears on Android 12. Android 12 ignores a precise-location request that does not also ask for approximate location, so Node now requests both on Android 8-12. Lint found this.
+- **Lint:** `lintDebug` now passes in every module. It was blocked by a `produceState` error in the Metatron dashboard.
+- **Spectre, Cumulus Mail:** email checks now refuse empty domain labels (`a@b..c`, `a@b.c.`) and control characters. A Cumulus Mail recipient is capped at 254 characters.
+- **Session lock:** a lock that was never started now stays locked after a tap or a background round trip. Before this fix it opened the session (fail-open).
+- **Search:** no-break spaces and other Unicode spaces now separate words. No-break spaces are common in Russian text.
+- **Wallet:** the total of a balance feed that has not emitted yet is 0. Before, it threw an exception.
+- **CSV export:** a zero-width, bidi or BOM character before `=`, `+`, `-` or `@` no longer hides a formula from the guard. C1 control characters are removed.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
