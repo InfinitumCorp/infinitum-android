@@ -71,14 +71,36 @@ class ConsentLedgerTest {
     }
 
     @Test
-    fun outOfOrderEventIsRefused() {
-        val ledger = ConsentLedger.empty().grant("mail.sync", 100L, "v1")
+    fun outOfOrderGrantIsRefused() {
+        val ledger = ConsentLedger.empty().withdraw("mail.sync", 100L, "v1")
         try {
-            ledger.withdraw("mail.sync", 99L, "v1")
+            ledger.grant("mail.sync", 99L, "v1")
             fail("expected IllegalArgumentException")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message!!.contains("earlier"))
         }
+    }
+
+    @Test
+    fun withdrawalAfterClockMovedBackStillWithdraws() {
+        val ledger = ConsentLedger.empty().grant("mail.sync", 100L, "v1").grant("other", 500L, "v1")
+        val withdrawn = ledger.withdraw("mail.sync", 99L, "v1")
+        assertEquals(ConsentStatus.WITHDRAWN, withdrawn.status("mail.sync"))
+        assertEquals(100L, withdrawn.history("mail.sync").last().atMillis)
+        val all = ledger.withdrawAll(10L, "v1")
+        assertFalse(all.isGranted("mail.sync"))
+        assertFalse(all.isGranted("other"))
+        // Still round-trips: the clamped time is not out of order.
+        assertEquals(all.serialize(), ConsentLedger.parse(all.serialize()).serialize())
+    }
+
+    @Test
+    fun versionWithUnicodeSpaceIsInvalid() {
+        assertFalse(ConsentLedger.isValidVersion("v1\u3000"))
+        assertFalse(ConsentLedger.isValidVersion("v1\u00A0"))
+        assertFalse(ConsentLedger.isValidVersion("v1\u2028"))
+        assertFalse(ConsentLedger.isValidVersion("v1\u0085"))
+        assertTrue(ConsentLedger.isValidVersion("2026-12.v1"))
     }
 
     @Test

@@ -11,7 +11,9 @@ package com.infinitum.core.consent
  * - A scope that was never granted is WITHDRAWN. Consent is never assumed.
  * - A grant counts only while it is the latest event for its scope AND it was given under the
  *   policy version the caller asks about. A new policy version therefore needs fresh consent.
- * - Events for one scope must not go back in time. An out-of-order event is refused.
+ * - Events for one scope must not go back in time. An out-of-order grant is refused. An
+ *   out-of-order withdrawal (the device clock moved back) is recorded at the time of the last
+ *   event instead, because withdrawing consent must never fail.
  *
  * No network, disk, clock or Android types are used. Callers pass the time in.
  * Serialization is a line-based text form (`scope|STATUS|atMillis|version`) that is easy to store
@@ -44,9 +46,15 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
     fun grant(scope: String, atMillis: Long, policyVersion: String): ConsentLedger =
         append(ConsentEvent(scope, ConsentStatus.GRANTED, atMillis, policyVersion))
 
-    /** Records a withdrawal. Throws [IllegalArgumentException] for a bad scope, version or time. */
-    fun withdraw(scope: String, atMillis: Long, policyVersion: String): ConsentLedger =
-        append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, atMillis, policyVersion))
+    /**
+     * Records a withdrawal. Throws [IllegalArgumentException] for a bad scope or version or a
+     * negative time. A time earlier than the scope's last event is moved up to that event's time.
+     */
+    fun withdraw(scope: String, atMillis: Long, policyVersion: String): ConsentLedger {
+        val lastAt = events.lastOrNull { it.scope == scope }?.atMillis
+        val at = if (atMillis >= 0 && lastAt != null && atMillis < lastAt) lastAt else atMillis
+        return append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, at, policyVersion))
+    }
 
     /**
      * Withdraws every scope that is currently granted, in one step. Scopes that are already
@@ -114,11 +122,14 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
         /** True when [scope] is lowercase letters, digits, `_` or `.`, starting with a letter. */
         fun isValidScope(scope: String): Boolean = SCOPE_PATTERN.matches(scope)
 
-        /** True when [version] is 1 to 32 characters with no `|`, whitespace or control characters. */
+        /**
+         * True when [version] is 1 to 32 characters with no `|`, whitespace (including Unicode
+         * spaces, which [parse] would trim away) or control characters.
+         */
         fun isValidVersion(version: String): Boolean =
             version.isNotEmpty() &&
                 version.length <= MAX_VERSION_LENGTH &&
-                version.all { it.code > 32 && it.code != 127 && it != '|' }
+                version.all { it.code > 32 && it != '|' && !it.isISOControl() && !it.isWhitespace() && !Character.isSpaceChar(it) }
 
         private fun requireValidScope(scope: String) =
             require(isValidScope(scope)) { "invalid consent scope: $scope" }
