@@ -26,7 +26,10 @@ class NodeContainer(context: Context) {
         store = AndroidSessionStore(context, prefsName = NodeAuthWiring.SESSION_PREFS),
     )
 
-    val consent: NodeConsentController = NodeConsentController(SharedPrefsNodeConsentStore(context))
+    // Any consent change re-checks sharing, so withdrawing Share my network anywhere switches it off.
+    val consent: NodeConsentController = NodeConsentController(SharedPrefsNodeConsentStore(context)) { answers ->
+        enforceSharingConsent(sharingDelegate, answers)
+    }
 
     private val sharingStore = SharedPrefsNodeSharingStore(context)
 

@@ -177,23 +177,46 @@ class SharedPrefsNodeConsentStore(context: Context) : NodeConsentStore {
     }
 }
 
+/**
+ * Switches sharing off in [repo] when [answers] no longer allow Share my network. Limits are kept.
+ * Called on every consent change so withdrawing consent anywhere takes effect at once.
+ */
+fun enforceSharingConsent(repo: NodeRepository, answers: NodeAnswers) {
+    val current = repo.sharing.value
+    val enforced = NodeRules.restoreSharing(current, answers)
+    if (enforced != current) repo.setSharing(enforced)
+}
+
 /** Holds consent answers as state and writes every change to the store. */
-class NodeConsentController(private val store: NodeConsentStore) {
+class NodeConsentController(
+    private val store: NodeConsentStore,
+    /**
+     * Called after every change, wherever it was made (Share screen, Settings, consent sheet).
+     * The container uses it to switch sharing off at once when Share my network is withdrawn,
+     * instead of relying on the Share screen being open.
+     */
+    private val onChanged: (NodeAnswers) -> Unit = {},
+) {
     private val state = MutableStateFlow(store.load())
     val answers: StateFlow<NodeAnswers> = state
 
     fun setAnswer(scope: NodeScope, allowed: Boolean) {
         state.update { NodeRules.withAnswer(it, scope, allowed) }
-        store.save(state.value)
+        commit()
     }
 
     fun saveAll(draft: Map<NodeScope, Boolean>) {
         state.value = NodeRules.fromDraft(draft)
-        store.save(state.value)
+        commit()
     }
 
     fun revokeAll() {
         state.value = NodeRules.revokeAll()
+        commit()
+    }
+
+    private fun commit() {
         store.save(state.value)
+        onChanged(state.value)
     }
 }
