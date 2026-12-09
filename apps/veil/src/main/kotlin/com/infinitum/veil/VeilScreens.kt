@@ -46,6 +46,9 @@ import com.infinitum.core.designsystem.InfinitumTopBar
 import com.infinitum.core.designsystem.VerticalGap
 import com.infinitum.core.auth.AuthState
 
+/** Consecutive renderer losses after which Veil stops reloading the start page by itself. */
+private const val MAX_RENDERER_RESTARTS = 3
+
 private const val START_HTML = """
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{font-family:sans-serif;background:#F7F5F0;color:#111214;padding:24px}
@@ -66,19 +69,28 @@ fun BrowseScreen(history: VeilHistory) {
     // Bumped when the page's renderer process dies: a WebView whose renderer is gone cannot be
     // reused, so a fresh one replaces it instead of the whole app being killed.
     var generation by remember { mutableIntStateOf(0) }
+    // Renderer losses since a page last finished loading. Past the cap the replacement view stays
+    // empty instead of loading again, so a renderer that dies on every load cannot loop forever.
+    var rendererLosses by remember { mutableIntStateOf(0) }
     val webView = remember(generation) {
         WebView(context).apply {
             configureHardened()
             webViewClient = VeilWebClient(
-                onPageDone = { url -> if (url != null && url != VeilRules.START_PAGE) history.record(url) },
+                onPageDone = { url ->
+                    rendererLosses = 0
+                    if (url != null && url != VeilRules.START_PAGE) history.record(url)
+                },
                 onAddressChanged = { url -> address = url },
                 onBlocked = { url -> message = "Blocked: ${url.take(80)}" },
                 onRendererGone = {
                     message = "The page stopped. Open it again."
+                    rendererLosses++
                     generation++
                 },
             )
-            loadDataWithBaseURL(null, START_HTML, "text/html", "utf-8", VeilRules.START_PAGE)
+            if (rendererLosses <= MAX_RENDERER_RESTARTS) {
+                loadDataWithBaseURL(null, START_HTML, "text/html", "utf-8", VeilRules.START_PAGE)
+            }
         }
     }
 
