@@ -125,4 +125,11 @@ class LocalSearchTest {
     fun nonMatchingItemsAreDroppedFromRanking() {
         assertEquals(emptyList<String>(), LocalSearch.rank("qqqq", items) { it })
     }
+
+    @Test
+    fun leadingWhitespaceDoesNotTurnAQueryIntoMatchAll() {
+        val items = listOf("a", "b", "settings")
+        assertEquals(listOf("settings"), LocalSearch.rank(" ".repeat(130) + "settings", items) { it })
+        assertEquals("x", LocalSearch.normalize(" ".repeat(600) + "x"))
+    }
 }

@@ -48,7 +48,9 @@ object OfflineRetryPolicy {
         if (!online) return RetryDecision.HoldOffline
         if (attempts == 0 || lastFailureMillis == null) return RetryDecision.RunNow
 
-        val due = lastFailureMillis + backoffMillis(attempts)
+        val delay = backoffMillis(attempts)
+        // Saturate: a huge stored timestamp must not overflow into a negative "due" that runs at once.
+        val due = if (lastFailureMillis > Long.MAX_VALUE - delay) Long.MAX_VALUE else lastFailureMillis + delay
         val clockSkewed = nowMillis < lastFailureMillis
         return if (clockSkewed || nowMillis >= due) RetryDecision.RunNow
         else RetryDecision.WaitUntil(due)

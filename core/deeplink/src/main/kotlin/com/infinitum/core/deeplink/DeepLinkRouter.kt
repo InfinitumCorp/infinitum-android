@@ -43,7 +43,11 @@ class DeepLinkRouter(
         require(SCHEME_PATTERN.matches(appScheme)) { "invalid app scheme: $appScheme" }
         routes.forEach { route ->
             require(route.name.isNotBlank()) { "route name must not be blank" }
-            require(parsePattern(route.pattern) != null) { "invalid route pattern: ${route.pattern}" }
+            val pattern = parsePattern(route.pattern)
+            require(pattern != null) { "invalid route pattern: ${route.pattern}" }
+            // "x/{id}/{id}" would silently keep only the last value; refuse it up front.
+            val names = pattern.filterIsInstance<Segment.Param>().map { it.name }
+            require(names.size == names.toSet().size) { "repeated parameter in route pattern: ${route.pattern}" }
         }
     }
 

@@ -73,4 +73,11 @@ class OfflineRetryPolicyTest {
         assertTrue(d is RetryDecision.WaitUntil)
         assertTrue((d as RetryDecision.WaitUntil).atMillis - last <= MAX_DELAY_MS)
     }
+
+    @Test
+    fun hugeLastFailureTimestampDoesNotOverflowIntoRunNow() {
+        val last = Long.MAX_VALUE - 1_000L
+        val decision = OfflineRetryPolicy.decide(3, last, last + 500L, true)
+        assertEquals(RetryDecision.WaitUntil(Long.MAX_VALUE), decision)
+    }
 }

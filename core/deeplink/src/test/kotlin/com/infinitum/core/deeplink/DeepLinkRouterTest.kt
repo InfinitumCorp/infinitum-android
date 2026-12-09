@@ -149,4 +149,15 @@ class DeepLinkRouterTest {
         }
         assertTrue(failed)
     }
+
+    @Test
+    fun repeatedParameterNameInPatternFails() {
+        var failed = false
+        try {
+            DeepLinkRouter("com.infinitum.scalvs", listOf(DeepLinkRoute("x", "x/{id}/{id}")))
+        } catch (e: IllegalArgumentException) {
+            failed = true
+        }
+        assertTrue(failed)
+    }
 }

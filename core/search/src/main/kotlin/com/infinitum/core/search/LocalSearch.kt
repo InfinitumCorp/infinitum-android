@@ -31,13 +31,16 @@ object LocalSearch {
     /** Normalizes free text for matching. Never throws; returns "" for null-like input. */
     fun normalize(raw: String?, maxLength: Int = MAX_TEXT_LENGTH): String {
         if (raw.isNullOrEmpty()) return ""
-        val cut = if (raw.length > maxLength) raw.substring(0, maxLength) else raw
-        return cut.lowercase()
+        // Collapse whitespace before cutting, so leading spaces cannot push the real text past the cap.
+        // The input is still bounded first (8x the cap) so a huge string is not split in full.
+        val bounded = if (raw.length > maxLength * 8) raw.substring(0, maxLength * 8) else raw
+        val collapsed = bounded.lowercase()
             .replace('ё', 'е')
             .trim()
             .split(WHITESPACE)
             .filter { it.isNotEmpty() }
             .joinToString(" ")
+        return if (collapsed.length > maxLength) collapsed.substring(0, maxLength).trimEnd() else collapsed
     }
 
     /** Tokens of a normalized query, capped at [MAX_TOKENS]. */
