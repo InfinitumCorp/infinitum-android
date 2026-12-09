@@ -64,6 +64,8 @@ class MailLibrary(
         return when {
             !EMAIL.matches(to) -> MailResult.Rejected("Enter a valid recipient address.")
             subject.isEmpty() -> MailResult.Rejected("Subject cannot be empty.")
+            // A line break in a subject is a header-injection vector once a real transport sends it.
+            subject.any { it.isISOControl() } -> MailResult.Rejected("Subject cannot contain line breaks.")
             subject.length > MAX_SUBJECT_LENGTH -> MailResult.Rejected("Subject is longer than $MAX_SUBJECT_LENGTH characters.")
             body.isEmpty() -> MailResult.Rejected("Message cannot be empty.")
             body.length > MAX_BODY_LENGTH -> MailResult.Rejected("Message is longer than $MAX_BODY_LENGTH characters.")

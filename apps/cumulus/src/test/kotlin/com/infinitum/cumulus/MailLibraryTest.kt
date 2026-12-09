@@ -115,4 +115,12 @@ class MailLibraryTest {
         }
         assertTrue(DemoMail.messages.isNotEmpty())
     }
+
+    @Test
+    fun subjectWithLineBreakIsRejected() {
+        val lib = library()
+        val result = lib.send("a@b.co", "Hi\r\nBcc: victim@x.co", "body")
+        assertTrue(result is MailResult.Rejected)
+        assertTrue(lib.sent.value.isEmpty())
+    }
 }
