@@ -2,7 +2,9 @@ package com.infinitum.core.analytics
 
 import android.content.Context
 import com.amplitude.android.Amplitude
+import com.amplitude.android.AutocaptureOption
 import com.amplitude.android.Configuration
+import com.amplitude.android.TrackingOptions
 import com.amplitude.core.ServerZone
 
 /**
@@ -39,9 +41,33 @@ class AmplitudeAnalytics private constructor(private val amplitude: Amplitude) :
                 apiKey = apiKey,
                 context = context.applicationContext,
                 serverZone = ServerZone.US,
-                trackingSessionEvents = true,
-            )
+            ).apply { applyPrivacyDefaults(this) }
             return AmplitudeAnalytics(Amplitude(configuration))
         }
+
+        /**
+         * The SDK defaults collect IP, city, DMA and lat/lng, listen for location and send
+         * diagnostics. The Infinitum rule turns all of that off: sessions only, US region,
+         * no autocapture beyond sessions, no remote config, no advertising or App Set IDs.
+         */
+        internal fun applyPrivacyDefaults(configuration: Configuration) {
+            configuration.autocapture = setOf(AutocaptureOption.SESSIONS)
+            configuration.enableAutocaptureRemoteConfig = false
+            configuration.enableDiagnostics = false
+            configuration.locationListening = false
+            configuration.useAdvertisingIdForDeviceId = false
+            configuration.useAppSetIdForDeviceId = false
+            configuration.trackingOptions = privacyTrackingOptions()
+        }
+
+        /** Tracking fields that must never be collected. Public so it can be unit tested on the JVM. */
+        fun privacyTrackingOptions(): TrackingOptions = TrackingOptions()
+            .disableIpAddress()
+            .disableCity()
+            .disableDma()
+            .disableLatLng()
+            .disableAdid()
+            .disableAppSetId()
+            .disableCarrier()
     }
 }
