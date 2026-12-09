@@ -6,10 +6,13 @@ import android.os.Bundle
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.infinitum.core.auth.AuthState
 import com.infinitum.core.designsystem.InfinitumTheme
 import com.infinitum.core.session.SessionLock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -45,6 +48,16 @@ class MetatronActivity : ComponentActivity() {
                 if (state is AuthState.SignedIn) sessionLock.start(System.currentTimeMillis())
             }
         }
+        // The idle lock must also fire while the app stays open and untouched, not only on return
+        // from the background.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(IDLE_CHECK_INTERVAL_MILLIS)
+                    enforceSessionLock()
+                }
+            }
+        }
         // A recreated activity (rotation, process restore) re-reads its launch intent; the redirect
         // in it was already handled, so only a fresh launch completes sign-in from it.
         if (savedInstanceState == null) handleCallback(intent)
@@ -70,16 +83,20 @@ class MetatronActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             sessionLock.onUserActivity(System.currentTimeMillis())
+            // A first tap after the idle limit locks; it must not act on the screen behind the lock.
+            if (enforceSessionLock()) return true
         }
         return super.dispatchTouchEvent(ev)
     }
 
     /** Signed-in session past its idle or background limit: drop it so the sign-in screen returns. */
-    private fun enforceSessionLock() {
-        if (container.auth.state.value !is AuthState.SignedIn) return
+    private fun enforceSessionLock(): Boolean {
+        if (container.auth.state.value !is AuthState.SignedIn) return false
         if (sessionLock.isLocked(System.currentTimeMillis())) {
             container.auth.signOut()
+            return true
         }
+        return false
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -99,5 +116,6 @@ class MetatronActivity : ComponentActivity() {
     private companion object {
         const val LOCK_PREFS = "metatron_session_lock"
         const val KEY_BACKGROUNDED_AT = "backgrounded_at"
+        const val IDLE_CHECK_INTERVAL_MILLIS = 15_000L
     }
 }

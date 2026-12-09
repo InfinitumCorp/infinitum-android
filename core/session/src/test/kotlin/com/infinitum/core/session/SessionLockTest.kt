@@ -38,6 +38,26 @@ class SessionLockTest {
     }
 
     @Test
+    fun idleExpiryIsNotWipedByAShortBackgroundTrip() {
+        val lock = SessionLock(config)
+        lock.start(0)
+        // Idle past the limit with nobody polling isLocked, then Home and back within the background limit.
+        lock.onBackground(2_000)
+        lock.onForeground(2_100)
+        assertTrue(lock.isLocked(2_100))
+        assertEquals(SessionLock.Reason.IDLE, lock.lockReason())
+    }
+
+    @Test
+    fun staleTapAfterIdleLimitDoesNotRefreshTheClock() {
+        val lock = SessionLock(config)
+        lock.start(0)
+        lock.onUserActivity(1_500)
+        assertTrue(lock.isLocked(1_501))
+        assertEquals(SessionLock.Reason.IDLE, lock.lockReason())
+    }
+
+    @Test
     fun lockStaysUntilUnlockEvenIfActivityArrives() {
         val lock = SessionLock(config)
         lock.start(0)
