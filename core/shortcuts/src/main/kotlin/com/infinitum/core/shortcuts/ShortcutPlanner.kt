@@ -41,10 +41,12 @@ object ShortcutPlanner {
      */
     fun isSafeDeepLink(link: String, scheme: String): Boolean {
         if (!isValidAppScheme(scheme)) return false
-        if (link.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7f }) return false
+        if (link.any { it.isWhitespace() || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return false
         val prefix = "$scheme://"
         if (!link.startsWith(prefix, ignoreCase = true)) return false
-        return link.length > prefix.length
+        // "app:///", "app://?x" and "app://#" have neither a host nor a path segment.
+        val hostAndPath = link.substring(prefix.length).substringBefore('?').substringBefore('#')
+        return hostAndPath.any { it != '/' }
     }
 
     /** Returns the shortcuts to publish, best first, at most [MAX_SHORTCUTS]. Never throws. */
