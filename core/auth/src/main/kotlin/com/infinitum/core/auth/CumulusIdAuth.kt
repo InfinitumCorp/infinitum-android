@@ -58,11 +58,22 @@ interface TokenExchanger {
     suspend fun exchange(config: CumulusIdConfig, code: String, verifier: String): TokenResult
 }
 
+/** The PKCE verifier and CSRF state of a sign-in that is waiting for its browser redirect. */
+data class PendingAuthorization(val state: String, val verifier: String, val createdAtMillis: Long)
+
 /** Persists the signed-in session. Implemented with app-private SharedPreferences. */
 interface SessionStore {
     fun load(): CumulusSession?
     fun save(session: CumulusSession)
     fun clear()
+
+    /**
+     * Keeps the in-flight authorization across activity recreation and process death while the
+     * Custom Tab is in front. Defaults are no-ops so in-memory stores keep working unchanged.
+     */
+    fun savePending(pending: PendingAuthorization) {}
+    fun loadPending(): PendingAuthorization? = null
+    fun clearPending() {}
 }
 
 /**
@@ -86,7 +97,9 @@ class CumulusIdAuth(
     fun beginSignIn(createAccount: Boolean): String {
         val verifier = Pkce.newVerifier(random)
         val state = Pkce.newState(random)
-        pending = PendingAuthorization(state = state, verifier = verifier)
+        val record = PendingAuthorization(state = state, verifier = verifier, createdAtMillis = clock())
+        pending = record
+        store.savePending(record)
         mutableState.value = AuthState.Pending
         return buildAuthorizeUrl(config, state, Pkce.challengeFor(verifier), createAccount)
     }
@@ -97,8 +110,13 @@ class CumulusIdAuth(
      */
     suspend fun completeSignIn(callbackUri: String): AuthState {
         val params = parseCallbackQuery(callbackUri)
-        val expected = pending
+        val expected = pending ?: restoredPending()
         pending = null
+        store.clearPending()
+        // A redirect delivered again with no sign-in in flight (for example the launch intent
+        // re-read after a rotation) must not knock an already signed-in person out.
+        val current = mutableState.value
+        if (expected == null && current is AuthState.SignedIn) return current
         val error = params["error"]
         if (error != null) return fail("Cumulus ID returned: ${safeErrorCode(error)}")
         val code = params["code"]
@@ -125,6 +143,7 @@ class CumulusIdAuth(
 
     fun signOut() {
         store.clear()
+        store.clearPending()
         pending = null
         mutableState.value = AuthState.SignedOut
     }
@@ -142,13 +161,21 @@ class CumulusIdAuth(
         return if (saved.expiresAtMillis > clock()) AuthState.SignedIn(saved) else AuthState.SignedOut
     }
 
-    private fun fail(reason: String): AuthState = AuthState.Failed(reason).also { mutableState.value = it }
+    /** A persisted authorization is only honoured inside [PENDING_TTL_MILLIS] of being started. */
+    private fun restoredPending(): PendingAuthorization? {
+        val saved = store.loadPending() ?: return null
+        val age = clock() - saved.createdAtMillis
+        return if (age in 0..PENDING_TTL_MILLIS) saved else null
+    }
 
-    private class PendingAuthorization(val state: String, val verifier: String)
+    private fun fail(reason: String): AuthState = AuthState.Failed(reason).also { mutableState.value = it }
 
     companion object {
         /** Upper bound for a token lifetime taken from the server (30 days). */
         const val MAX_TTL_SECONDS: Long = 30L * 24 * 60 * 60
+
+        /** How long a sign-in started in the browser may take before its redirect is refused (10 min). */
+        const val PENDING_TTL_MILLIS: Long = 10L * 60 * 1000
 
         /** The callback is attacker-controllable, so only a short RFC 6749-style error code is echoed back. */
         internal fun safeErrorCode(error: String): String {

@@ -182,4 +182,61 @@ class CumulusIdAuthTest {
         assertTrue(result is AuthState.Failed)
         assertNull(store.session)
     }
+
+    private class PersistingStore : SessionStore {
+        var session: CumulusSession? = null
+        var pendingRecord: PendingAuthorization? = null
+        override fun load() = session
+        override fun save(session: CumulusSession) { this.session = session }
+        override fun clear() { session = null }
+        override fun savePending(pending: PendingAuthorization) { pendingRecord = pending }
+        override fun loadPending() = pendingRecord
+        override fun clearPending() { pendingRecord = null }
+    }
+
+    @Test
+    fun signInSurvivesActivityOrProcessRecreation() = runBlocking {
+        val store = PersistingStore()
+        val first = CumulusIdAuth(config, FakeExchanger(), store, clock = { 1_000L })
+        val state = CumulusIdAuth.parseCallbackQuery(first.beginSignIn(createAccount = false))["state"]
+        assertNotNull(store.pendingRecord)
+        // A new CumulusIdAuth (new container after recreation) finishes the same sign-in.
+        val exchanger = FakeExchanger(TokenResult("at", null, 60))
+        val second = CumulusIdAuth(config, exchanger, store, clock = { 2_000L })
+        val result = second.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state")
+        assertTrue(result is AuthState.SignedIn)
+        assertEquals(store.pendingRecord, null)
+        assertNotNull(exchanger.lastVerifier)
+    }
+
+    @Test
+    fun persistedPendingExpiresAfterTtl() = runBlocking {
+        val store = PersistingStore()
+        val first = CumulusIdAuth(config, FakeExchanger(), store, clock = { 0L })
+        val state = CumulusIdAuth.parseCallbackQuery(first.beginSignIn(createAccount = false))["state"]
+        val exchanger = FakeExchanger(TokenResult("at", null, 60))
+        val late = CumulusIdAuth(config, exchanger, store, clock = { CumulusIdAuth.PENDING_TTL_MILLIS + 1 })
+        val result = late.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state")
+        assertTrue(result is AuthState.Failed)
+        assertNull(exchanger.lastVerifier)
+    }
+
+    @Test
+    fun replayedCallbackDoesNotSignOutSignedInPerson() = runBlocking {
+        val store = PersistingStore()
+        store.session = CumulusSession("at", null, null, expiresAtMillis = Long.MAX_VALUE)
+        val auth = CumulusIdAuth(config, FakeExchanger(), store)
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=old")
+        assertTrue(result is AuthState.SignedIn)
+        assertTrue(auth.state.value is AuthState.SignedIn)
+    }
+
+    @Test
+    fun signOutDropsPendingAuthorization() {
+        val store = PersistingStore()
+        val auth = CumulusIdAuth(config, FakeExchanger(), store)
+        auth.beginSignIn(createAccount = false)
+        auth.signOut()
+        assertNull(store.pendingRecord)
+    }
 }
