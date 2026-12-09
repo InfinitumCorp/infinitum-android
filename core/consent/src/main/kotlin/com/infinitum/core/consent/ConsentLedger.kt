@@ -47,13 +47,21 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
         append(ConsentEvent(scope, ConsentStatus.GRANTED, atMillis, policyVersion))
 
     /**
-     * Records a withdrawal. Throws [IllegalArgumentException] for a bad scope or version or a
-     * negative time. A time earlier than the scope's last event is moved up to that event's time.
+     * Records a withdrawal. Throws [IllegalArgumentException] for a bad scope only (a scope that
+     * can never have been granted). A negative time, or a time earlier than the scope's last
+     * event, is moved up to that event's time (or 0). An invalid [policyVersion] is replaced by
+     * the version of the scope's last event, so withdrawing a granted scope never fails.
      */
     fun withdraw(scope: String, atMillis: Long, policyVersion: String): ConsentLedger {
-        val lastAt = events.lastOrNull { it.scope == scope }?.atMillis
-        val at = if (atMillis >= 0 && lastAt != null && atMillis < lastAt) lastAt else atMillis
-        return append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, at, policyVersion))
+        val last = events.lastOrNull { it.scope == scope }
+        val floor = last?.atMillis ?: 0L
+        val at = if (atMillis < floor) floor else atMillis
+        val version = when {
+            isValidVersion(policyVersion) -> policyVersion
+            last != null -> last.policyVersion
+            else -> policyVersion // never granted; append() rejects it, nothing to withdraw
+        }
+        return append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, at, version))
     }
 
     /**
@@ -100,6 +108,10 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
          * Rebuilds a ledger from [serialize] output. Lines that do not have four fields, use an
          * unknown status, an invalid scope or version, a negative time, or go back in time for
          * their scope are skipped. Nothing is ever granted by a malformed line.
+         *
+         * Fails closed: when a skipped line names a scope that is granted at that point (for
+         * example a withdrawal cut short by a partial write), a withdrawal is recorded for that
+         * scope instead, so a damaged line can never leave consent switched on.
          */
         fun parse(text: String): ConsentLedger {
             val kept = mutableListOf<ConsentEvent>()
@@ -107,16 +119,24 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
                 val line = raw.trim()
                 if (line.isEmpty()) continue
                 val parts = line.split('|')
-                if (parts.size != 4) continue
-                val status = ConsentStatus.entries.firstOrNull { it.name == parts[1] } ?: continue
-                val at = parts[2].toLongOrNull() ?: continue
-                val event = ConsentEvent(parts[0], status, at, parts[3])
-                if (!isValidScope(event.scope) || !isValidVersion(event.policyVersion) || at < 0) continue
-                val last = kept.lastOrNull { it.scope == event.scope }
-                if (last != null && at < last.atMillis) continue
-                kept.add(event)
+                val event = parseEvent(parts)
+                val scope = event?.scope ?: parts[0]
+                val last = kept.lastOrNull { it.scope == scope }
+                if (event != null && (last == null || event.atMillis >= last.atMillis)) {
+                    kept.add(event)
+                } else if (last != null && last.status == ConsentStatus.GRANTED) {
+                    kept.add(last.copy(status = ConsentStatus.WITHDRAWN))
+                }
             }
             return ConsentLedger(kept)
+        }
+
+        private fun parseEvent(parts: List<String>): ConsentEvent? {
+            if (parts.size != 4) return null
+            val status = ConsentStatus.entries.firstOrNull { it.name == parts[1] } ?: return null
+            val at = parts[2].toLongOrNull() ?: return null
+            if (!isValidScope(parts[0]) || !isValidVersion(parts[3]) || at < 0) return null
+            return ConsentEvent(parts[0], status, at, parts[3])
         }
 
         /** True when [scope] is lowercase letters, digits, `_` or `.`, starting with a letter. */

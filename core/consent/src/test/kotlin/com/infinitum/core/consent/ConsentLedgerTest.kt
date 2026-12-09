@@ -201,11 +201,41 @@ class ConsentLedgerTest {
     }
 
     @Test
-    fun parseSkipsOutOfOrderLinesForAScope() {
-        val text = "mail|GRANTED|50|v1\nmail|WITHDRAWN|40|v1"
+    fun parseOutOfOrderLineForAGrantedScopeFailsClosed() {
+        val text = "mail|GRANTED|50|v1\nmail|WITHDRAWN|40|v1\nnews|WITHDRAWN|50|v1\nnews|GRANTED|40|v1"
         val ledger = ConsentLedger.parse(text)
-        assertEquals(1, ledger.history("mail").size)
-        assertTrue(ledger.isGranted("mail"))
+        // The damaged withdrawal is not dropped: the granted scope is withdrawn at its last time.
+        assertEquals(2, ledger.history("mail").size)
+        assertFalse(ledger.isGranted("mail"))
+        assertEquals(50L, ledger.history("mail").last().atMillis)
+        // An out-of-order grant is still skipped and grants nothing.
+        assertEquals(1, ledger.history("news").size)
+        assertFalse(ledger.isGranted("news"))
+    }
+
+    @Test
+    fun truncatedWithdrawalLineDoesNotLeaveConsentOn() {
+        listOf("a.b|WITHDRAWN|2000", "a.b|WITHDRAWN|20", "a.b|WITHDR", "a.b|WITHDRAWN|2000|v 1").forEach { tail ->
+            val ledger = ConsentLedger.parse("a.b|GRANTED|1000|v1\n$tail")
+            assertFalse("tail [$tail]", ledger.isGranted("a.b"))
+            assertEquals(ConsentStatus.WITHDRAWN, ledger.status("a.b"))
+            // Round-trips to a clean ledger that stays withdrawn.
+            assertFalse(ConsentLedger.parse(ledger.serialize()).isGranted("a.b"))
+        }
+    }
+
+    @Test
+    fun withdrawNeverFailsForAGrantedScope() {
+        val ledger = ConsentLedger.empty().grant("mail", 100L, "v1")
+        val negative = ledger.withdraw("mail", -1L, "v1")
+        assertFalse(negative.isGranted("mail"))
+        assertEquals(100L, negative.history("mail").last().atMillis)
+        val badVersion = ledger.withdraw("mail", 200L, "bad version")
+        assertFalse(badVersion.isGranted("mail"))
+        assertEquals("v1", badVersion.history("mail").last().policyVersion)
+        val all = ConsentLedger.empty().grant("a", 1L, "v1").grant("b", 2L, "v1").withdrawAll(-5L, "")
+        assertFalse(all.isGranted("a"))
+        assertFalse(all.isGranted("b"))
     }
 
     @Test
