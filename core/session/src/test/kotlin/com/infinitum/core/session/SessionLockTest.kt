@@ -133,6 +133,16 @@ class SessionLockTest {
     }
 
     @Test
+    fun neverStartedStaysLockedAfterTapsAndBackgroundTrips() {
+        val lock = SessionLock(config)
+        lock.onUserActivity(1)
+        assertTrue(lock.isLocked(2))
+        lock.onBackground(3)
+        lock.onForeground(4)
+        assertTrue(lock.isLocked(5))
+    }
+
+    @Test
     fun backgroundCallsWhileLockedAreIgnored() {
         val lock = SessionLock(config)
         lock.start(0)

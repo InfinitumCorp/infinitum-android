@@ -46,6 +46,8 @@ class SessionLock(private val config: Config = Config()) {
     /** Records user interaction in the foreground. Ignored while locked or in the background. */
     fun onUserActivity(now: Long) {
         if (lockedReason != Reason.NONE || inBackground) return
+        // Never started (no Cumulus ID sign-in yet): a tap must not open the session.
+        if (lastActivityAt == null) return
         // A tap after the idle limit must not refresh a clock that has already run out.
         if (recordIdleExpiry(now)) return
         lastActivityAt = now
@@ -54,6 +56,8 @@ class SessionLock(private val config: Config = Config()) {
     /** App moved to the background at [now]. */
     fun onBackground(now: Long) {
         if (inBackground || lockedReason != Reason.NONE) return
+        // Never started: a background/foreground round trip must not open the session either.
+        if (lastActivityAt == null) return
         // Idle in the foreground past the limit, then a short trip to the background: still IDLE.
         if (recordIdleExpiry(now)) return
         inBackground = true
