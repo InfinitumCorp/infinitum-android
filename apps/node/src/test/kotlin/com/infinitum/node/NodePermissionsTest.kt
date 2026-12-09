@@ -36,10 +36,25 @@ class NodePermissionsTest {
             NodePermissions.missingForScan(35, emptySet(), nearbyOn),
         )
         assertTrue(NodePermissions.missingForScan(35, setOf(NodePermissions.NEARBY_WIFI_DEVICES), nearbyOn).isEmpty())
+        // Android 12 ignores a fine-location request without coarse location in the same request.
         assertEquals(
-            listOf(NodePermissions.FINE_LOCATION),
+            listOf(NodePermissions.FINE_LOCATION, NodePermissions.COARSE_LOCATION),
             NodePermissions.missingForScan(31, setOf("unrelated.PERMISSION"), nearbyOn),
         )
+    }
+
+    @Test
+    fun approximateOnlyGrantStillAsksForPreciseWithBoth() {
+        // The person picked "Approximate" on Android 12: the scan still needs fine, and the upgrade
+        // prompt only appears when both are requested again.
+        assertEquals(
+            listOf(NodePermissions.FINE_LOCATION, NodePermissions.COARSE_LOCATION),
+            NodePermissions.missingForScan(32, setOf(NodePermissions.COARSE_LOCATION), nearbyOn),
+        )
+        assertFalse(NodePermissions.scanReady(32, setOf(NodePermissions.COARSE_LOCATION), nearbyOn))
+        val both = setOf(NodePermissions.FINE_LOCATION, NodePermissions.COARSE_LOCATION)
+        assertTrue(NodePermissions.missingForScan(32, both, nearbyOn).isEmpty())
+        assertTrue(NodePermissions.scanReady(32, setOf(NodePermissions.FINE_LOCATION), nearbyOn))
     }
 
     @Test

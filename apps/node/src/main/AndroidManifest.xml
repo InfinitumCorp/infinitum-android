@@ -11,9 +11,13 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- startScan() needs this normal permission; granted at install, no prompt. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- Android 8-12: a Wi-Fi scan needs fine location. Not requested on Android 13+. -->
+    <!-- Android 8-12: a Wi-Fi scan needs fine location. Not requested on Android 13+.
+         Android 12 ignores a fine-location request unless coarse is declared and asked for too. -->
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
         android:maxSdkVersion="32" />
     <!-- Android 13+: Wi-Fi scan without deriving location. -->
     <uses-permission
