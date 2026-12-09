@@ -36,14 +36,41 @@ object FabricWire {
         append('"')
     }
 
-    /** True only for an https URL with a host. Plain http is refused so message bodies never travel unencrypted. */
+    /**
+     * True only for an https URL with a real host. Plain http is refused so message bodies never travel
+     * unencrypted. Whitespace or control characters anywhere, credentials (`user@host`), backslashes,
+     * a missing host or a bad port are refused too, so the URL stored by the transport is exactly the
+     * one that was checked.
+     */
     fun isAcceptableEndpoint(url: String): Boolean {
-        val lower = url.trim()
-        if (!lower.startsWith("https://", ignoreCase = true)) return false
-        val rest = lower.substring("https://".length)
-        val host = rest.substringBefore('/').substringBefore('?')
-        return host.isNotEmpty() && !host.contains(' ')
+        if (url.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return false
+        if (!url.startsWith("https://", ignoreCase = true)) return false
+        val authority = url.substring("https://".length).substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.isEmpty() || authority.contains('@')) return false
+        val host: String
+        val port: String?
+        if (authority.startsWith('[')) {
+            val close = authority.indexOf(']')
+            if (close < 0) return false
+            host = authority.substring(0, close + 1)
+            val after = authority.substring(close + 1)
+            if (after.isNotEmpty() && !after.startsWith(':')) return false
+            port = if (after.isEmpty()) null else after.substring(1)
+            if (!IPV6_HOST.matches(host)) return false
+        } else {
+            host = authority.substringBefore(':')
+            port = if (authority.contains(':')) authority.substringAfter(':') else null
+            if (!NAME_HOST.matches(host)) return false
+        }
+        if (port != null) {
+            val number = port.takeIf { it.length in 1..5 && it.all { c -> c in '0'..'9' } }?.toInt() ?: return false
+            if (number !in 1..65535) return false
+        }
+        return true
     }
+
+    private val NAME_HOST = Regex("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
+    private val IPV6_HOST = Regex("\\[[0-9A-Fa-f:.]{2,45}]")
 }
 
 /** Sends the encoded item with an injected HTTP POST. [post] returns the HTTP status code. */
