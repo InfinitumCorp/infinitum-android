@@ -102,7 +102,7 @@ private fun ThreadView(
     onBack: () -> Unit,
     onSend: (String) -> Boolean,
 ) {
-    var draft by remember(conversation.id) { mutableStateOf("") }
+    var draft by rememberSaveable(conversation.id) { mutableStateOf("") }
     var error by remember(conversation.id) { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
