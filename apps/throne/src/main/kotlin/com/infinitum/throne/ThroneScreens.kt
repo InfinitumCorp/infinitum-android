@@ -1,6 +1,7 @@
 package com.infinitum.throne
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,8 +62,7 @@ fun ThroneHomeScreen(settingsStore: ThroneSettingsStore) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = launchable) {
-                            context.packageManager.getLaunchIntentForPackage(tile.packageName)
-                                ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            launchTile(context, tile.packageName)
                         }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -164,3 +164,23 @@ private fun installedCatalogPackages(context: Context): Set<String> =
         .map { it.packageName }
         .filter { context.packageManager.getLaunchIntentForPackage(it) != null }
         .toSet()
+
+/**
+ * Opens [packageName]. The installed set is computed when the grid is shown, so the app may have
+ * been uninstalled or disabled since: that case does nothing instead of crashing THRONE][OS.
+ */
+internal fun launchTile(context: Context, packageName: String): Boolean {
+    val intent = try {
+        context.packageManager.getLaunchIntentForPackage(packageName)
+    } catch (_: RuntimeException) {
+        null
+    } ?: return false
+    return try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+}
