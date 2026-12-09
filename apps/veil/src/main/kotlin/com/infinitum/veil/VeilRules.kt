@@ -1,5 +1,6 @@
 package com.infinitum.veil
 
+import java.net.IDN
 import java.net.URLEncoder
 
 /** Outcome of checking typed or followed input. */
@@ -34,8 +35,11 @@ object VeilRules {
         if (text.isEmpty()) return NavDecision.Refused("Enter an address or a search.")
         if (text.length > MAX_URL_LENGTH) return NavDecision.Refused("That input is too long.")
 
-        // "example.com:8443/path" is a host with a port, not a URL with the scheme "example.com".
-        if (hostPattern.matches(text) && !text.contains("://")) return checkedOpen("https://$text")
+        // "example.com:8443/path" is a host with a port, not a URL with the scheme "example.com",
+        // even when "://" appears later on (".../redirect?u=http://x"). hostPattern can never match
+        // text that starts with "scheme://".
+        val bareHost = asciiHostForm(text)
+        if (bareHost != null && hostPattern.matches(bareHost)) return checkedOpen("https://$bareHost")
 
         val scheme = schemePattern.find(text)?.groupValues?.get(1)?.lowercase()
         if (scheme != null) {
@@ -47,9 +51,29 @@ object VeilRules {
             return checkedOpen(upgraded)
         }
 
-        if (text.any { it.isWhitespace() }) return search(text)
-        if (hostPattern.matches(text)) return checkedOpen("https://$text")
         return search(text)
+    }
+
+    /**
+     * [text] with its host part converted to ASCII (punycode) so an internationalized domain
+     * such as "пример.рф/path" opens as an address instead of going to the search engine.
+     * Returns [text] unchanged when it is already ASCII, or null when it has whitespace or the
+     * host cannot be converted.
+     */
+    private fun asciiHostForm(text: String): String? {
+        if (text.any { it.isWhitespace() }) return null
+        if (text.all { it.code < 128 }) return text
+        val hostEnd = text.indexOfFirst { it == '/' || it == ':' || it == '?' || it == '#' }
+            .let { if (it < 0) text.length else it }
+        val host = text.substring(0, hostEnd)
+        val rest = text.substring(hostEnd)
+        if (host.isEmpty()) return null
+        val ascii = try {
+            IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        return ascii + rest
     }
 
     /** Checks a URL a page asks to load. Only https and no embedded credentials pass. */
