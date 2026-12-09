@@ -1,5 +1,6 @@
 package com.infinitum.cumulus
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -161,7 +162,13 @@ fun FilesScreen(drive: DriveLibrary) {
                     title = item.name,
                     subtitle = if (item.isFolder) "Folder" else "${item.sizeBytes / 1024} KB",
                     trailing = if (item.isFolder) "Open" else null,
-                    modifier = Modifier.padding(horizontal = 0.dp),
+                    // Folder rows promise "Open": a tap enters the folder. Files have no action yet.
+                    modifier = Modifier
+                        .clickable(enabled = item.isFolder) {
+                            folderId = item.id
+                            notice = null
+                        }
+                        .padding(horizontal = 0.dp),
                 )
                 InfinitumDivider()
             }
