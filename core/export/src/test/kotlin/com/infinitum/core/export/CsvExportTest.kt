@@ -51,6 +51,14 @@ class CsvExportTest {
     }
 
     @Test
+    fun fullWidthFormulaStartersAreNeutralised() {
+        assertEquals("'＝SUM(A1)", CsvExport.escape(t("＝SUM(A1)")))
+        assertEquals("'＋1", CsvExport.escape(t("＋1")))
+        assertEquals("'－1", CsvExport.escape(t("－1")))
+        assertEquals("'＠x", CsvExport.escape(t("＠x")))
+    }
+
+    @Test
     fun guardInsideTheMiddleIsLeftAlone() {
         assertEquals("a=b", CsvExport.escape(t("a=b")))
         assertEquals("ok-name", CsvExport.escape(t("ok-name")))

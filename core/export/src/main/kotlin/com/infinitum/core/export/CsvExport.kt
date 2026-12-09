@@ -8,7 +8,7 @@ package com.infinitum.core.export
  * - Follows RFC 4180: CRLF line endings, fields containing a comma, double quote, CR or LF are
  *   wrapped in double quotes, and embedded quotes are doubled.
  * - Formula-injection guard: a cell whose first character is `=`, `+`, `-`, `@`, TAB or CR is
- *   prefixed with a single quote so spreadsheet apps show it as text, not as a formula.
+ *   prefixed with a single quote (full-width `＝ ＋ － ＠` too) so spreadsheet apps show it as text, not as a formula.
  *   Negative numbers written by [Cell.Number] are not prefixed, because they are numbers, not text.
  * - Control characters other than TAB, CR and LF are removed from text cells.
  * - Oversized inputs are refused, never silently truncated: a cell over [MAX_CELL_CHARS] or a table
@@ -74,6 +74,8 @@ object CsvExport {
         if (value.isEmpty()) return value
         return when (value[0]) {
             '=', '+', '-', '@', '\t', '\r' -> "'$value"
+            // Full-width forms: some spreadsheet locales normalise these to the ASCII formula starters.
+            '＝', '＋', '－', '＠' -> "'$value"
             else -> value
         }
     }
