@@ -112,4 +112,20 @@ class SupportBundleTest {
         // CR and LF each become one space, then the whole value is trimmed; interior spaces are kept.
         assertEquals("a  b c", SupportBundle.cleanLine("  a\r\nb\nc  "))
     }
+
+    @Test
+    fun headerValuesAndTitlesAreRedactedAndCapped() {
+        val rendered = SupportBundle.builder()
+            .header("account", "jane.doe@example.com")
+            .header("note", "x".repeat(5_000))
+            .section("Call +7 912 345-67-89 back", "body")
+            .build()
+            .render()
+        assertFalse(rendered.text.contains("jane.doe@example.com"))
+        assertFalse(rendered.text.contains("912 345"))
+        assertTrue(rendered.text.contains("account: [email]"))
+        assertEquals(1, rendered.redactions[PiiKind.EMAIL])
+        assertEquals(1, rendered.redactions[PiiKind.PHONE])
+        assertFalse(rendered.text.contains("x".repeat(SupportBundle.MAX_LINE_CHARS + 1)))
+    }
 }

@@ -34,7 +34,14 @@ class SupportBundle private constructor(
         val out = StringBuilder()
 
         out.appendLine("# Infinitum support bundle")
-        header.forEach { (key, value) -> out.appendLine("$key: ${cleanLine(value)}") }
+        // Header values and section titles are redacted too: callers put free text there as well.
+        fun redactLine(text: String): String {
+            // Capped so a runaway header cannot push the sections out of the size limit.
+            val result = PiiRedactor.redact(cleanLine(text).take(MAX_LINE_CHARS))
+            result.counts.forEach { (kind, n) -> redactions[kind] = (redactions[kind] ?: 0) + n }
+            return result.text
+        }
+        header.forEach { (key, value) -> out.appendLine("${redactLine(key)}: ${redactLine(value)}") }
         out.appendLine()
 
         for (section in sections) {
@@ -49,7 +56,7 @@ class SupportBundle private constructor(
             val redacted = PiiRedactor.redact(body)
             redacted.counts.forEach { (kind, n) -> redactions[kind] = (redactions[kind] ?: 0) + n }
             val block = buildString {
-                appendLine("## ${cleanLine(section.title)}")
+                appendLine("## ${redactLine(section.title)}")
                 appendLine(redacted.text.trimEnd())
                 appendLine()
             }
@@ -89,6 +96,8 @@ class SupportBundle private constructor(
     companion object {
         /** Upper bound on the rendered bundle, in UTF-8 bytes. */
         const val MAX_BYTES = 64 * 1024
+        /** Longest header key, header value or section title kept, in characters. */
+        const val MAX_LINE_CHARS = 512
         const val TRUNCATED_MARK = "...[truncated: bundle size limit]"
 
         fun builder(): Builder = Builder()
