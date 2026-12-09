@@ -1950,6 +1950,7 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **CSV export:** a zero-width, bidi or BOM character before `=`, `+`, `-` or `@` no longer hides a formula from the guard. C1 control characters are removed.
 - **FirmWallet:** a comma typed as the decimal separator is kept, so "0,5" ETH means 0.5 ETH. Before, the comma was dropped and "0,5" became 5 ETH. This affected both Send and Swap, and Russian and European keyboards type a comma. Only ASCII digits and the first separator are kept.
 - **Node:** the sharing sliders round to the nearest whole number instead of truncating.
+- **Sign-in (all apps):** a token response with `"access_token": null` no longer signs the person in with the literal token text "null". A null id token or email claim is also no longer read as "null". A `token_type` other than Bearer is refused. Token parsing now has JVM tests, using `org.json` as a test-only dependency.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
