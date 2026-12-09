@@ -85,4 +85,23 @@ class DriveLibraryTest {
         val lib = DriveLibrary()
         assertTrue(lib.usedBytes() <= lib.quotaBytes)
     }
+
+    @Test
+    fun hugeFileCannotOverflowPastTheQuota() {
+        val lib = library()
+        assertTrue(lib.addFile(null, "huge.bin", Long.MAX_VALUE) is DriveResult.Rejected)
+        assertTrue(lib.usedBytes() <= lib.quotaBytes)
+    }
+
+    @Test
+    fun idsStayUniqueAfterDeleteAndReAddInTheSameMillisecond() {
+        val lib = library()
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "A"))
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "B"))
+        val a = lib.items.value.first { it.name == "A" }
+        assertEquals(DriveResult.Ok, lib.delete(a.id))
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "C"))
+        val ids = lib.items.value.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+    }
 }

@@ -83,14 +83,27 @@ class DriveLibrary(
         if (siblingNameTaken(parentId, name, exceptId = null)) {
             return DriveResult.Rejected("\"$name\" already exists here.")
         }
-        if (usedBytes() + sizeBytes > quotaBytes) {
+        // Compare against the space left so a huge size cannot overflow past the quota check.
+        if (sizeBytes > quotaBytes - usedBytes()) {
             return DriveResult.Rejected("Not enough storage. Free up space or upgrade the plan.")
         }
-        val id = "item-${now()}-${items.value.size}"
+        val id = nextId()
         mutableItems.value = items.value + DriveItem(id, parentId, name, isFolder, sizeBytes)
         log("Added ${if (isFolder) "folder" else "file"} $name")
         return DriveResult.Ok
     }
+
+    /** Unique even when items are deleted and added again within the same millisecond. */
+    private fun nextId(): String {
+        val stamp = now()
+        var id: String
+        do {
+            id = "item-$stamp-${idSequence++}"
+        } while (items.value.any { it.id == id })
+        return id
+    }
+
+    private var idSequence = 0L
 
     private fun validateName(name: String): String? = when {
         name.isBlank() -> "Name cannot be empty."
