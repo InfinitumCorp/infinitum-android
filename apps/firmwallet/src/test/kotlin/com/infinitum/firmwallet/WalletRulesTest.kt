@@ -134,4 +134,20 @@ class WalletRulesTest {
         assertFalse(w.remove("SOL"))
         assertEquals(listOf("ETH"), w.all())
     }
+
+    @Test
+    fun swapRefusesQuoteThatOverflows() {
+        assertTrue(WalletRules.quoteSwap(1e200, 1e200, 1e200) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(1e300, 1e300, 1e10) is RuleResult.Refused)
+    }
+
+    @Test
+    fun watchlistRefusesNonAsciiLookalikes() {
+        val w = TokenWatchlist(listOf("ETH"))
+        assertTrue(w.add("ЕТН") is RuleResult.Refused) // Cyrillic lookalike of ETH
+        assertTrue(w.add("ＡＢＣ") is RuleResult.Refused) // fullwidth ABC
+        assertTrue(w.add("straße") is RuleResult.Refused)
+        assertTrue(w.add("usdc") is RuleResult.Ok)
+        assertEquals(listOf("ETH", "USDC"), w.all())
+    }
 }

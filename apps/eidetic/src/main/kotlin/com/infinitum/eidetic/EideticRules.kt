@@ -109,11 +109,15 @@ object EideticRules {
         return "${value.first()}***${value.substring(at)}"
     }
 
-    /** Masks a phone-like or identifier-like value, keeping only the last four characters. */
+    /**
+     * Masks a phone-like or identifier-like value, keeping at most the last four characters and
+     * never more than a third of the value, so a short code or PIN is not mostly revealed.
+     */
     fun maskTail(value: String): String {
         val clean = value.trim()
-        if (clean.length <= 4) return "****"
-        return "****${clean.takeLast(4)}"
+        val keep = minOf(4, clean.length / 3)
+        if (keep == 0 || clean.length <= 4) return "****"
+        return "****${clean.takeLast(keep)}"
     }
 
     /** The value a fact shows on screen: emails keep the domain, every other value keeps four characters. */

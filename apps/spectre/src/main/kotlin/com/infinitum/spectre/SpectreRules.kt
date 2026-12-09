@@ -69,8 +69,13 @@ object SpectreRules {
      * Parses a dollar amount such as "1200", "1200.5" or "1,200.50". Returns null when the text is
      * blank, negative, has more than two decimals, or is above [MAX_VALUE_CENTS].
      */
+    private val groupedAmount = Regex("^\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?$")
+
     fun parseValueCents(raw: String): Long? {
-        val text = raw.trim().replace(",", "")
+        val trimmed = raw.trim()
+        // Commas are only thousands separators: "1,200" is fine, "1,20" or "1,2,3" is a typo, not $120 or $123.
+        if (trimmed.contains(',') && !groupedAmount.matches(trimmed)) return null
+        val text = trimmed.replace(",", "")
         if (text.isEmpty()) return null
         val match = Regex("^(\\d{1,9})(?:\\.(\\d{1,2}))?$").matchEntire(text) ?: return null
         val dollars = match.groupValues[1].toLongOrNull() ?: return null

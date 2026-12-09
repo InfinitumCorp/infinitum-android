@@ -49,7 +49,13 @@ object WalletRules {
         // Impact is measured against the post-fee input, so the pool fee is not counted twice.
         val spot = reserveOut / reserveIn
         val execution = amountOut / amountInAfterFee
-        val impactBps = ((1.0 - execution / spot) * 10_000.0).toInt().coerceAtLeast(0)
+        val impact = 1.0 - execution / spot
+        // Huge but finite inputs can overflow to Infinity/NaN here; such a quote must not come
+        // back as Ok with an impact that `toInt()` and `coerceAtLeast` silently turned into 0.
+        if (!amountOut.isFinite() || amountOut <= 0.0 || !spot.isFinite() || !impact.isFinite()) {
+            return RuleResult.Refused("Amount is too large or too small for this pool.")
+        }
+        val impactBps = (impact * 10_000.0).toInt().coerceAtLeast(0)
 
         if (impactBps > MAX_IMPACT_BPS) {
             return RuleResult.Refused("Price impact ${impactBps / 100.0}% is above the 5% limit. Try a smaller amount.")
@@ -101,10 +107,16 @@ class TokenWatchlist(initial: List<String> = emptyList()) {
     fun all(): List<String> = symbols.toList()
 
     fun add(raw: String): RuleResult<String> {
-        val symbol = raw.trim().uppercase()
+        val trimmed = raw.trim()
+        // Checked before upper-casing too: "ß" would otherwise become the plain-ASCII "SS".
+        if (!trimmed.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' } && trimmed.isNotEmpty()) {
+            return RuleResult.Refused("Use letters and digits only.")
+        }
+        val symbol = trimmed.uppercase()
         if (symbol.isEmpty()) return RuleResult.Refused("Symbol cannot be empty.")
         if (symbol.length > MAX_SYMBOL_LENGTH) return RuleResult.Refused("Symbol must be $MAX_SYMBOL_LENGTH characters or fewer.")
-        if (!symbol.all { it.isLetterOrDigit() }) return RuleResult.Refused("Use letters and digits only.")
+        // ASCII only: Unicode letters would let a lookalike such as Cyrillic "ЕТН" sit next to "ETH".
+        if (!symbol.all { it in 'A'..'Z' || it in '0'..'9' }) return RuleResult.Refused("Use letters and digits only.")
         if (symbol in symbols) return RuleResult.Refused("$symbol is already on the watchlist.")
         if (symbols.size >= MAX_WATCHED) return RuleResult.Refused("Watchlist is full ($MAX_WATCHED tokens).")
         symbols.add(symbol)
