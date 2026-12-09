@@ -1921,6 +1921,15 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Sign-in (all apps):** a forged `://callback` with the wrong state, or a stateless error, no longer cancels the sign-in in flight, so the genuine redirect still completes. The code exchange finishes even if the screen rotates mid-exchange. A phone with no browser gets a clear error instead of a crash.
 - **All 13 apps:** one dependency container per process instead of one per screen instance. Rotating the phone no longer wipes in-memory data (Spectre leads, Fabric messages, the FirmWallet watchlist, Veil history) or creates another Amplitude instance, and the launch redirect is not replayed.
 - **CSV export:** the spreadsheet formula guard also covers full-width `＝ ＋ － ＠`.
+- **Share, shortcuts:** links in shared text need a strict host and port, and bidi override characters are stripped. A deep link needs a host or a path.
+- **Consent:** withdrawing consent no longer fails after the phone clock moves back. A policy version containing Unicode spaces is invalid.
+- **Session, Metatron:** a short trip to the background or a stale tap no longer wipes the idle lock, and Metatron checks the lock while it is open.
+- **Cumulus:** sizes never print as "1000 KB", the quota percent no longer overflows, file and folder names refuse control characters and `.` / `..`, and folders can no longer be added past the quota.
+- **Veil:** `host:port` addresses with a later `://` open correctly, and internationalized domains open through punycode instead of going to search. The browser now clears its page cache, form data, DOM storage and cookies when it is closed, and does not save form data.
+- **Node:** sharing limits restored from storage are kept in range from the start.
+- **Updates:** a dismissal stamped far in the future (wrong clock, damaged storage) no longer hides an optional update for good.
+- **Wallet, Metatron:** a NaN, infinite or negative holding value no longer turns the portfolio total into NaN.
+- **THRONE][OS:** opening a tile whose app was uninstalled or disabled after the grid loaded no longer crashes.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
