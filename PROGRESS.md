@@ -1930,6 +1930,12 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Updates:** a dismissal stamped far in the future (wrong clock, damaged storage) no longer hides an optional update for good.
 - **Wallet, Metatron:** a NaN, infinite or negative holding value no longer turns the portfolio total into NaN.
 - **THRONE][OS:** opening a tile whose app was uninstalled or disabled after the grid loaded no longer crashes.
+- **Metatron, Scalvs:** an assistant error (for example a network failure once a real model is connected) no longer crashes the app or leaves Send disabled. The message goes back into the draft so it can be sent again. `core:ai` has a shared `replyOrNull`.
+- **Lists:** Veil history (visiting A, then B, then A again), the Architect log, Cumulus sent mail and wallet holdings with a repeated symbol could repeat a list key, which crashes Compose. Keys now include the position.
+- **Typed text:** drafts and form fields in Architect, Fabric, FirmWallet, Metatron, Scalvs and Spectre survive rotation, as Cumulus Mail already did.
+- **Consent on shared devices:** signing out of HRVST, Eidetic, Node or Gnosis resets consent to undecided, so the next person to sign in is asked again instead of inheriting the previous person's answers. Node sharing switches off.
+- **Cumulus:** tapping a folder opens it. Before this, folders showed "Open" but could not be entered.
+- **Analytics:** a signed-in app no longer sends a "signin" page view on every start.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
@@ -1938,3 +1944,4 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Needs William's decision
 - What to do when a blocker is reopened while items that depend on it are already DONE. Today they stay DONE.
+- Eidetic lists the (masked, demo) passport and phone facts even when Identity documents consent is refused. Filtering them would change what the Identity screen shows.
