@@ -128,4 +128,28 @@ class SupportBundleTest {
         assertEquals(1, rendered.redactions[PiiKind.PHONE])
         assertFalse(rendered.text.contains("x".repeat(SupportBundle.MAX_LINE_CHARS + 1)))
     }
+
+    @Test
+    fun credentialsInBodiesAndHeadersAreRedacted() {
+        val text = SupportBundle.builder()
+            .header("last_request", "GET /me?access_token=abc123")
+            .section("Log", "Authorization: Bearer eyJhbGciOi.payload.sig\n{\"refresh_token\": \"r-999\"}")
+            .build()
+            .render()
+            .text
+        assertFalse(text.contains("abc123"))
+        assertFalse(text.contains("eyJhbGciOi"))
+        assertFalse(text.contains("r-999"))
+        assertTrue(text.contains("Bearer [redacted]"))
+    }
+
+    @Test
+    fun manyHeaderEntriesCannotPushTheBundleOverTheLimit() {
+        val builder = SupportBundle.builder()
+        repeat(500) { i -> builder.header("key$i", "v".repeat(SupportBundle.MAX_LINE_CHARS)) }
+        val rendered = builder.section("Crashes", "none").build().render()
+        assertTrue(rendered.byteSize <= SupportBundle.MAX_BYTES)
+        assertTrue(rendered.text.contains("## Crashes"))
+        assertTrue(SupportBundle.HEADER_TITLE in rendered.truncatedSections)
+    }
 }

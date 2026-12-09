@@ -2,15 +2,17 @@ package com.infinitum.core.support
 
 import com.infinitum.core.redact.PiiKind
 import com.infinitum.core.redact.PiiRedactor
+import com.infinitum.core.redact.SecretRedactor
 
 /**
  * Builds a plain-text support bundle on the device, for the user to review and then share
  * by hand. Nothing is uploaded and no network, disk or clock is touched here.
  *
- * Every section body is run through [PiiRedactor] before it is written, so e-mail addresses,
+ * Every section body is run through [SecretRedactor] (tokens, passwords, Authorization values)
+ * and [PiiRedactor] before it is written, so credentials, e-mail addresses,
  * phone numbers, IPv4 addresses and card-like numbers never reach the output. The whole bundle
  * is capped at [MAX_BYTES]; sections that would overflow are cut and marked as truncated, and
- * the header always stays intact.
+ * the header is kept whole up to [MAX_HEADER_BYTES].
  */
 class SupportBundle private constructor(
     private val header: Map<String, String>,
@@ -37,11 +39,20 @@ class SupportBundle private constructor(
         // Header values and section titles are redacted too: callers put free text there as well.
         fun redactLine(text: String): String {
             // Capped so a runaway header cannot push the sections out of the size limit.
-            val result = PiiRedactor.redact(cleanLine(text).take(MAX_LINE_CHARS))
+            val result = PiiRedactor.redact(SecretRedactor.redact(cleanLine(text).take(MAX_LINE_CHARS)))
             result.counts.forEach { (kind, n) -> redactions[kind] = (redactions[kind] ?: 0) + n }
             return result.text
         }
-        header.forEach { (key, value) -> out.appendLine("${redactLine(key)}: ${redactLine(value)}") }
+        for ((key, value) in header) {
+            val line = "${redactLine(key)}: ${redactLine(value)}\n"
+            // Too many header entries must not push the bundle past MAX_BYTES on their own.
+            if (out.toByteSize() + line.toByteArray(Charsets.UTF_8).size > MAX_HEADER_BYTES) {
+                out.append(TRUNCATED_MARK).append('\n')
+                truncated += HEADER_TITLE
+                break
+            }
+            out.append(line)
+        }
         out.appendLine()
 
         for (section in sections) {
@@ -53,7 +64,8 @@ class SupportBundle private constructor(
             } else {
                 section.body
             }
-            val redacted = PiiRedactor.redact(body)
+            // Credentials first (tokens, passwords, Authorization values), then personal data.
+            val redacted = PiiRedactor.redact(SecretRedactor.redact(body))
             redacted.counts.forEach { (kind, n) -> redactions[kind] = (redactions[kind] ?: 0) + n }
             val block = buildString {
                 appendLine("## ${redactLine(section.title)}")
@@ -99,6 +111,10 @@ class SupportBundle private constructor(
         /** Longest header key, header value or section title kept, in characters. */
         const val MAX_LINE_CHARS = 512
         const val TRUNCATED_MARK = "...[truncated: bundle size limit]"
+        /** The header (title line plus key/value lines) is cut beyond this many UTF-8 bytes. */
+        const val MAX_HEADER_BYTES = 8 * 1024
+        /** Name reported in [Rendered.truncatedSections] when header lines were dropped. */
+        const val HEADER_TITLE = "(header)"
 
         fun builder(): Builder = Builder()
 
