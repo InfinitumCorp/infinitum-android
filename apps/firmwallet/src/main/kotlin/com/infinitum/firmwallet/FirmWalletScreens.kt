@@ -91,7 +91,7 @@ fun SendForm(ethBalance: Double) {
         )
         OutlinedTextField(
             value = amountText,
-            onValueChange = { amountText = WalletRules.sanitizeAmountInput(it) },
+            onValueChange = { amountText = WalletRules.sanitizeAmountInput(it, amountText) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -143,7 +143,7 @@ fun SwapScreen() {
         )
         OutlinedTextField(
             value = input,
-            onValueChange = { input = WalletRules.sanitizeAmountInput(it) },
+            onValueChange = { input = WalletRules.sanitizeAmountInput(it, input) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

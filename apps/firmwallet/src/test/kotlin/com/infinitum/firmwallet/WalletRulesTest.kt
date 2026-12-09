@@ -155,11 +155,21 @@ class WalletRulesTest {
     fun amountInputKeepsCommaAsDecimalSeparator() {
         assertEquals("0.5", WalletRules.sanitizeAmountInput("0,5"))
         assertEquals("1.25", WalletRules.sanitizeAmountInput("1.25"))
-        // Only the first separator counts: "1.2.5" is 1.25, "12,5.0" is 12.50.
-        assertEquals("1.25", WalletRules.sanitizeAmountInput("1.2.5"))
-        assertEquals("12.50", WalletRules.sanitizeAmountInput("12,5.0"))
+        assertEquals("12.5", WalletRules.sanitizeAmountInput("12,5"))
         // Arabic-Indic digits, spaces and letters are dropped; the result always parses.
         assertEquals("3", WalletRules.sanitizeAmountInput("٣ 3 ETH"))
         assertEquals(WalletRules.MAX_AMOUNT_CHARS, WalletRules.sanitizeAmountInput("9".repeat(40)).length)
+    }
+
+    @Test
+    fun amountInputTreatsGroupingCommasAsThousandsAndRefusesAmbiguity() {
+        assertEquals("1000.5", WalletRules.sanitizeAmountInput("1,000.5"))
+        assertEquals("1000000", WalletRules.sanitizeAmountInput("1,000,000"))
+        // "1,000" could be 1 or 1000: the edit is refused and the previous text stays.
+        assertEquals("1", WalletRules.sanitizeAmountInput("1,000", previous = "1"))
+        assertEquals(".000", WalletRules.sanitizeAmountInput(",000"))
+        // A second decimal point is refused, not silently merged ("1.5" + "." stays "1.5").
+        assertEquals("1.5", WalletRules.sanitizeAmountInput("1.5.", previous = "1.5"))
+        assertEquals("1.5", WalletRules.sanitizeAmountInput("1.,5", previous = "1."))
     }
 }

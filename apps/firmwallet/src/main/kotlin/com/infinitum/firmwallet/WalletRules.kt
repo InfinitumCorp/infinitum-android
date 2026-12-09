@@ -90,31 +90,37 @@ object WalletRules {
         return RuleResult.Ok(balance - amount - networkFee)
     }
 
-    /** Format check only. It does not verify the EIP-55 checksum or that the address is live. */
     /** Longest amount text the Send and Swap fields keep. */
     const val MAX_AMOUNT_CHARS = 16
 
     /**
-     * Cleans typed amount text. A comma is a decimal separator (Russian and European keyboards), so
-     * "0,5" stays 0.5 instead of losing the comma and becoming "05" (5 ETH). Only ASCII digits and
-     * the first separator are kept, so the text always parses with toDoubleOrNull.
+     * Cleans typed or pasted amount text; [previous] is the field's current text.
+     *
+     * - A lone comma is a decimal separator (Russian and European keyboards): "0,5" is 0.5, not the
+     *   "05" (5 ETH) the old digit filter produced.
+     * - Commas next to a dot, or several commas, are thousands separators: "1,000.5" is 1000.5.
+     * - A lone comma followed by exactly three digits ("1,000") could mean 1 or 1000, so the edit is
+     *   refused and [previous] is kept rather than guessing an amount off by 1000x.
+     * - A second decimal point is refused the same way instead of being silently dropped.
+     * Only ASCII digits are kept, so the result always parses with toDoubleOrNull.
      */
-    fun sanitizeAmountInput(raw: String): String {
-        val out = StringBuilder()
-        var seenSeparator = false
-        for (c in raw) {
-            when {
-                c in '0'..'9' -> out.append(c)
-                (c == '.' || c == ',') && !seenSeparator -> {
-                    seenSeparator = true
-                    out.append('.')
-                }
+    fun sanitizeAmountInput(raw: String, previous: String = ""): String {
+        val kept = raw.filter { it in '0'..'9' || it == '.' || it == ',' }
+        val commas = kept.count { it == ',' }
+        val normalized = when {
+            commas == 0 -> kept
+            kept.contains('.') || commas > 1 -> kept.replace(",", "")
+            else -> {
+                val after = kept.substringAfter(',')
+                if (kept.indexOf(',') > 0 && after.length == 3) return previous
+                kept.replace(',', '.')
             }
-            if (out.length >= MAX_AMOUNT_CHARS) break
         }
-        return out.toString()
+        if (normalized.count { it == '.' } > 1) return previous
+        return normalized.take(MAX_AMOUNT_CHARS)
     }
 
+    /** Format check only. It does not verify the EIP-55 checksum or that the address is live. */
     fun isLikelyEvmAddress(address: String): Boolean =
         Regex("^0x[0-9a-fA-F]{40}$").matches(address.trim())
 }
