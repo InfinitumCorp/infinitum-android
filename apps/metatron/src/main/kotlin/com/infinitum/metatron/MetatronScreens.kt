@@ -20,7 +20,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +48,7 @@ import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun DashboardScreen(wallet: WalletRepository) {
-    val holdings by produceState<List<TokenBalance>>(initialValue = emptyList(), wallet) {
-        wallet.balances().collect { value = it }
-    }
+    val holdings by remember(wallet) { wallet.balances() }.collectAsState(initial = emptyList<TokenBalance>())
     val totalUsd = holdings.totalFiatUsd()
     val running = MetatronRules.demoCommands.count { it.running }
 
