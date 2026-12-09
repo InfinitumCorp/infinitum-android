@@ -65,4 +65,12 @@ class FakeWalletRepositoryTest {
         val big = TokenBalance("A", "A", 1.0, Double.MAX_VALUE)
         assertEquals(Double.MAX_VALUE, listOf(big, big).totalFiatUsd(), 0.0)
     }
+
+    @Test
+    fun totalOfAFlowThatNeverEmitsIsZero() = runTest {
+        val empty = object : WalletRepository {
+            override fun balances() = flow<List<TokenBalance>> { }
+        }
+        assertEquals(0.0, empty.totalUsd(), 0.0)
+    }
 }

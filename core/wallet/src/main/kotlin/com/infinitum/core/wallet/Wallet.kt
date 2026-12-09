@@ -3,6 +3,7 @@ package com.infinitum.core.wallet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 
 /** A holding in the wallet. Amounts are display values; no chain integration in this module. */
@@ -19,7 +20,8 @@ interface WalletRepository {
     fun balances(): Flow<List<TokenBalance>>
 
     /** Total fiat value across all holdings. See [totalFiatUsd] for how bad values are handled. */
-    suspend fun totalUsd(): Double = balances().first().totalFiatUsd()
+    /** A flow that completes without emitting (nothing loaded yet) totals 0, not an exception. */
+    suspend fun totalUsd(): Double = balances().firstOrNull()?.totalFiatUsd() ?: 0.0
 }
 
 /**
