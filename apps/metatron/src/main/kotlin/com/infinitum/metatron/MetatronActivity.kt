@@ -1,5 +1,6 @@
 package com.infinitum.metatron
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
@@ -22,6 +23,17 @@ class MetatronActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         container = MetatronContainer(this)
+        // The live lock below starts fresh with every new process, so a session restored from storage
+        // after the app was swiped away or killed in the background is checked against the time the
+        // app last went to the background. Past the background limit, Cumulus ID sign-in is required.
+        // Runs on process-death restores too (savedInstanceState != null). A rotation never leaves the
+        // marker behind, because onStop skips it during a configuration change.
+        val backgroundedAt = lockPrefs().getLong(KEY_BACKGROUNDED_AT, -1L).takeIf { it >= 0 }
+        if (container.auth.state.value is AuthState.SignedIn &&
+            SessionLock.expiredSinceBackground(backgroundedAt, System.currentTimeMillis())
+        ) {
+            container.auth.signOut()
+        }
         setContent {
             InfinitumTheme {
                 MetatronRoot(container = container)
@@ -38,14 +50,20 @@ class MetatronActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        sessionLock.onBackground(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        sessionLock.onBackground(now)
+        // Skip the marker on a configuration change: the activity comes straight back.
+        if (!isChangingConfigurations) lockPrefs().edit().putLong(KEY_BACKGROUNDED_AT, now).apply()
     }
 
     override fun onStart() {
         super.onStart()
         sessionLock.onForeground(System.currentTimeMillis())
         enforceSessionLock()
+        lockPrefs().edit().remove(KEY_BACKGROUNDED_AT).apply()
     }
+
+    private fun lockPrefs() = getSharedPreferences(LOCK_PREFS, Context.MODE_PRIVATE)
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -74,5 +92,10 @@ class MetatronActivity : ComponentActivity() {
         lifecycleScope.launch {
             container.auth.completeSignIn(data.toString())
         }
+    }
+
+    private companion object {
+        const val LOCK_PREFS = "metatron_session_lock"
+        const val KEY_BACKGROUNDED_AT = "backgrounded_at"
     }
 }

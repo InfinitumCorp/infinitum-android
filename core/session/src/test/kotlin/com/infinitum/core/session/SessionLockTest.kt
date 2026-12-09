@@ -159,4 +159,14 @@ class SessionLockTest {
             SessionLock.Config(backgroundLockMillis = -1)
         }
     }
+
+    @Test
+    fun coldStartAfterLongBackgroundIsExpired() {
+        val limit = SessionLock.DEFAULT_BACKGROUND_LOCK_MILLIS
+        assertFalse(SessionLock.expiredSinceBackground(null, 10_000L))
+        assertFalse(SessionLock.expiredSinceBackground(10_000L, 10_000L + limit - 1))
+        assertTrue(SessionLock.expiredSinceBackground(10_000L, 10_000L + limit))
+        // Clock moved back: fail closed, like the live lock.
+        assertTrue(SessionLock.expiredSinceBackground(10_000L, 9_999L))
+    }
 }

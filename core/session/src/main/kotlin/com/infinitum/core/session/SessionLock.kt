@@ -102,6 +102,18 @@ class SessionLock(private val config: Config = Config()) {
     }
 
     companion object {
+        /**
+         * Cold-start check for a session whose in-memory lock was lost (the app was swiped away or
+         * the process was killed while in the background). [backgroundedAt] is the persisted time
+         * the app last went to the background, or null when none was recorded. Uses the same
+         * fail-closed clock rule as the live lock: a clock that went backwards counts as expired.
+         */
+        fun expiredSinceBackground(backgroundedAt: Long?, now: Long, config: Config = Config()): Boolean {
+            if (backgroundedAt == null) return false
+            if (now < backgroundedAt) return true
+            return now - backgroundedAt >= config.backgroundLockMillis
+        }
+
         const val DEFAULT_IDLE_LOCK_MILLIS: Long = 5L * 60 * 1000
         const val DEFAULT_BACKGROUND_LOCK_MILLIS: Long = 60L * 1000
     }
