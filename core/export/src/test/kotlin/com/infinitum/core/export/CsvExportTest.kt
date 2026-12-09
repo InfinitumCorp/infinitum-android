@@ -140,4 +140,14 @@ class CsvExportTest {
             "Photos,folder,,false\r\n"
         assertEquals(expected, csv)
     }
+
+    @Test
+    fun invisibleLeadingCharacterDoesNotHideAFormula() {
+        assertEquals("'​=1+1", CsvExport.escape(t("​=1+1")))
+        assertEquals("'﻿@SUM(A1)", CsvExport.escape(t("﻿@SUM(A1)")))
+        // C1 control (NEL) is removed, then the guard sees '='.
+        assertEquals("'=1+1", CsvExport.escape(t("=1+1")))
+        // Zero-width joiners inside text (emoji sequences) are kept.
+        assertEquals("a‍b", CsvExport.escape(t("a‍b")))
+    }
 }
