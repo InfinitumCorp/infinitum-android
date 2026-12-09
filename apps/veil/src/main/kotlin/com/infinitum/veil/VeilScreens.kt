@@ -3,6 +3,7 @@ package com.infinitum.veil
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -25,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,19 +63,26 @@ fun BrowseScreen(history: VeilHistory) {
     var address by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
 
-    val webView = remember {
+    // Bumped when the page's renderer process dies: a WebView whose renderer is gone cannot be
+    // reused, so a fresh one replaces it instead of the whole app being killed.
+    var generation by remember { mutableIntStateOf(0) }
+    val webView = remember(generation) {
         WebView(context).apply {
             configureHardened()
             webViewClient = VeilWebClient(
                 onPageDone = { url -> if (url != null && url != VeilRules.START_PAGE) history.record(url) },
                 onAddressChanged = { url -> address = url },
                 onBlocked = { url -> message = "Blocked: ${url.take(80)}" },
+                onRendererGone = {
+                    message = "The page stopped. Open it again."
+                    generation++
+                },
             )
             loadDataWithBaseURL(null, START_HTML, "text/html", "utf-8", VeilRules.START_PAGE)
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
         onDispose { webView.wipeAndDestroy() }
     }
 
@@ -105,10 +115,12 @@ fun BrowseScreen(history: VeilHistory) {
             message?.let { Text(text = it, color = InfinitumColors.Danger, style = MaterialTheme.typography.bodyMedium) }
         }
         VerticalGap(8)
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.fillMaxWidth().weight(1f),
-        )
+        key(webView) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        }
     }
 }
 
@@ -152,7 +164,17 @@ private class VeilWebClient(
     private val onPageDone: (String?) -> Unit,
     private val onAddressChanged: (String) -> Unit,
     private val onBlocked: (String) -> Unit,
+    private val onRendererGone: () -> Unit,
 ) : WebViewClient() {
+
+    /**
+     * Without this override a renderer crash or low-memory kill of the page process takes the
+     * whole app down. Returning true keeps Veil alive; the dead WebView is replaced.
+     */
+    override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+        onRendererGone()
+        return true
+    }
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url?.toString() ?: return true
