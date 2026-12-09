@@ -31,6 +31,9 @@ class MetatronContainer(context: Context) {
 
     val assistant: AiClient = FakeAiClient(latencyMillis = 400L)
 
+    /** Idle/background lock; process-wide so activity recreation cannot reset its clock. */
+    val lockGuard = MetatronLockGuard()
+
     companion object {
         @Volatile
         private var instance: MetatronContainer? = null

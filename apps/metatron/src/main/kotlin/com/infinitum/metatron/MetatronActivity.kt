@@ -21,7 +21,7 @@ class MetatronActivity : ComponentActivity() {
     private lateinit var container: MetatronContainer
 
     /** Idle and background re-sign-in rules. Pure state; unlocking always means a fresh Cumulus ID sign-in. */
-    private val sessionLock = SessionLock()
+    private val sessionLock: SessionLock get() = container.lockGuard.lock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,10 +49,11 @@ class MetatronActivity : ComponentActivity() {
                 MetatronRoot(container = container)
             }
         }
-        // Start the lock clock on every transition into the signed-in state (sign-in or unlock).
+        // Start the lock clock on every transition into the signed-in state (sign-in or unlock), but
+        // not when a recreated activity merely sees the same signed-in state again.
         lifecycleScope.launch {
             container.auth.state.collect { state ->
-                if (state is AuthState.SignedIn) sessionLock.start(System.currentTimeMillis())
+                container.lockGuard.onAuthState(state is AuthState.SignedIn, System.currentTimeMillis())
             }
         }
         // The idle lock must also fire while the app stays open and untouched, not only on return
