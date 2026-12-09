@@ -1936,6 +1936,10 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Consent on shared devices:** signing out of HRVST, Eidetic, Node or Gnosis resets consent to undecided, so the next person to sign in is asked again instead of inheriting the previous person's answers. Node sharing switches off.
 - **Cumulus:** tapping a folder opens it. Before this, folders showed "Open" but could not be entered.
 - **Analytics:** a signed-in app no longer sends a "signin" page view on every start.
+- **Launch after damaged storage:** a stored value of the wrong type (left by an older build or a damaged file) no longer crash-loops the app on every launch. This covers the Cumulus ID session in all 13 apps, which now reads as signed out, Throne settings, which fall back to defaults, and Metatron's background-lock marker, which fails closed so the lock still applies.
+- **Veil:** if the page's renderer process crashes or is killed for memory, Veil now replaces the browser view instead of the whole app closing.
+- **Metatron:** a dark-mode, locale or font-size change no longer restarts the idle-lock clock. Before, these changes could postpone the idle lock indefinitely without any touch.
+- **Sign-in:** if the same redirect arrives twice while the code exchange is still running, the screen no longer flashes Failed.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
