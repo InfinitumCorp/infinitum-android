@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebStorage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +72,7 @@ fun BrowseScreen(history: VeilHistory) {
     }
 
     DisposableEffect(Unit) {
-        onDispose { webView.destroy() }
+        onDispose { webView.wipeAndDestroy() }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -119,8 +120,31 @@ private fun WebView.configureHardened() {
         setGeolocationEnabled(false)
         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         setSupportMultipleWindows(false)
+        @Suppress("DEPRECATION")
+        saveFormData = false
     }
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+}
+
+/**
+ * Leaves nothing from the browsing session on disk: page cache, form data, DOM storage and
+ * cookies are cleared before the WebView is destroyed. Failures never block the teardown.
+ */
+private fun WebView.wipeAndDestroy() {
+    try {
+        stopLoading()
+        clearCache(true)
+        clearFormData()
+        clearHistory()
+        WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().apply {
+            removeAllCookies(null)
+            flush()
+        }
+    } catch (_: RuntimeException) {
+        // WebView provider missing or already torn down: nothing more to clear.
+    }
+    destroy()
 }
 
 private class VeilWebClient(
