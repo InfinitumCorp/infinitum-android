@@ -132,4 +132,14 @@ class LocalSearchTest {
         assertEquals(listOf("settings"), LocalSearch.rank(" ".repeat(130) + "settings", items) { it })
         assertEquals("x", LocalSearch.normalize(" ".repeat(600) + "x"))
     }
+
+    @Test
+    fun noBreakAndOtherUnicodeSpacesSplitWords() {
+        assertEquals("иван петров", LocalSearch.normalize("Иван Петров"))
+        assertEquals("a b c", LocalSearch.normalize("a b　c"))
+        val items = listOf("Иван Петров", "Пётр Сидоров")
+        // "петров" is now a word-prefix match on the NBSP-separated name.
+        assertEquals("Иван Петров", LocalSearch.rank("петров", items) { it }.first())
+        assertEquals(listOf("Иван Петров"), LocalSearch.rank("иван петров", items) { it })
+    }
 }

@@ -90,7 +90,9 @@ object LocalSearch {
 
     const val DEFAULT_LIMIT = 50
 
-    private val WHITESPACE = Regex("\\s+")
+    // Java's \s is ASCII-only: also split on no-break and other Unicode spaces (NBSP is common in
+    // Russian text and in text pasted from the web), so "Иван<NBSP>Петров" is two words.
+    private val WHITESPACE = Regex("[\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
 
     private fun scoreToken(token: String, text: String): Int? {
         val words = text.split(' ')
