@@ -153,7 +153,7 @@ fun NodeSettingsScreen(container: NodeContainer) {
                 )
                 VerticalGap(8)
                 OutlinedButton(
-                    onClick = { container.auth.signOut() },
+                    onClick = { container.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Sign out") }
             }

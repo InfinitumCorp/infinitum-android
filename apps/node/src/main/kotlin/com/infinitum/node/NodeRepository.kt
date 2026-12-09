@@ -151,6 +151,9 @@ class SharedPrefsNodeSharingStore(context: Context) : NodeSharingStore {
 interface NodeConsentStore {
     fun load(): NodeAnswers
     fun save(answers: NodeAnswers)
+
+    /** Forgets every stored answer (all scopes back to undecided). Used on sign-out. */
+    fun clear() = save(emptyMap())
 }
 
 /** Keeps consent answers in app-private SharedPreferences. Failures fall back to "not decided". */
@@ -172,6 +175,14 @@ class SharedPrefsNodeConsentStore(context: Context) : NodeConsentStore {
             }.apply()
         } catch (_: RuntimeException) {
             // Storage is unavailable: the answers still hold for this process.
+        }
+    }
+
+    override fun clear() {
+        try {
+            prefs.edit().clear().apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the in-memory answers are still reset.
         }
     }
 
@@ -216,6 +227,16 @@ class NodeConsentController(
     fun revokeAll() {
         state.value = NodeRules.revokeAll()
         commit()
+    }
+
+    /**
+     * Back to undecided for every scope, in memory and in storage. Called on sign-out so the
+     * next person to sign in on this device does not inherit these answers. Sharing switches off.
+     */
+    fun reset() {
+        state.value = emptyMap()
+        store.clear()
+        onChanged(state.value)
     }
 
     private fun commit() {

@@ -50,4 +50,17 @@ class NodeConsentControllerTest {
         assertEquals(NodeRules.clampGuests(9999), repo.sharing.value.maxGuests)
         assertEquals(NodeRules.clampCap(-5), repo.sharing.value.capMbps)
     }
+
+    @Test
+    fun resetOnSignOutClearsAnswersAndSwitchesSharingOff() {
+        val repo = FakeNodeRepository(SharingSettings(enabled = true, maxGuests = 3, capMbps = 20))
+        val store = MemoryConsentStore()
+        val consent = wired(repo, store)
+
+        consent.reset()
+
+        assertTrue(consent.answers.value.isEmpty())
+        assertTrue(store.saved.isEmpty())
+        assertFalse(repo.sharing.value.enabled)
+    }
 }

@@ -92,4 +92,16 @@ class EideticConsentControllerTest {
         assertEquals(controller.answers.value, store.stored)
         assertEquals(1, store.saves.size)
     }
+
+    @Test
+    fun resetOnSignOutLeavesEveryScopeUndecidedInMemoryAndStorage() {
+        val store = RecordingStore(ConsentScope.entries.associateWith { true })
+        val controller = ConsentController(store)
+
+        controller.reset()
+
+        assertTrue(controller.answers.value.isEmpty())
+        assertTrue(store.stored.isEmpty())
+        assertEquals(emptyMap<ConsentScope, Boolean>(), store.saves.last())
+    }
 }

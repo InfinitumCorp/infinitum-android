@@ -82,4 +82,17 @@ class HrvstConsentControllerTest {
         )
         assertEquals(controller.answers.value, store.stored)
     }
+
+    @Test
+    fun resetOnSignOutLeavesEveryScopeUndecidedInMemoryAndStorage() {
+        val store = RecordingStore(CaptureScope.entries.associateWith { true })
+        val controller = HrvstConsentController(store)
+
+        controller.reset()
+
+        assertTrue(controller.answers.value.isEmpty())
+        assertTrue(store.stored.isEmpty())
+        assertFalse(HrvstRules.isDecided(controller.answers.value))
+        assertFalse(HrvstRules.canCapture(controller.answers.value))
+    }
 }

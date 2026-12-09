@@ -223,7 +223,7 @@ fun HrvstSettingsScreen(container: HrvstContainer) {
                 Text(text = "No analytics in HRVST. Nothing is sent off the device in this build.", color = InfinitumColors.Slate)
                 VerticalGap(8)
                 OutlinedButton(
-                    onClick = { container.auth.signOut() },
+                    onClick = { container.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Sign out") }
             }

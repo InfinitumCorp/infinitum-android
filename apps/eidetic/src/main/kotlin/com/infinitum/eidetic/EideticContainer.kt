@@ -27,6 +27,15 @@ class EideticContainer(context: Context) {
 
     val consent: ConsentController = ConsentController(SharedPrefsConsentStore(context))
 
+    /**
+     * Signs out and resets this device's consent answers to undecided, so the next person who
+     * signs in here starts from "off" and is asked again instead of inheriting these answers.
+     */
+    fun signOut() {
+        consent.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: EideticContainer? = null

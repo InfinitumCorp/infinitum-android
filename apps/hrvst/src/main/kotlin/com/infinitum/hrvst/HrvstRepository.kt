@@ -72,6 +72,9 @@ class FakeCaptureRepository : CaptureRepository {
 interface HrvstConsentStore {
     fun load(): HrvstAnswers
     fun save(answers: HrvstAnswers)
+
+    /** Forgets every stored answer (all scopes back to undecided). Used on sign-out. */
+    fun clear() = save(emptyMap())
 }
 
 /** Keeps consent answers in app-private SharedPreferences. Failures fall back to "not decided". */
@@ -93,6 +96,14 @@ class SharedPrefsHrvstConsentStore(context: Context) : HrvstConsentStore {
             }.apply()
         } catch (_: RuntimeException) {
             // Storage is unavailable: the answers still hold for this process.
+        }
+    }
+
+    override fun clear() {
+        try {
+            prefs.edit().clear().apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the in-memory answers are still reset.
         }
     }
 
@@ -119,5 +130,14 @@ class HrvstConsentController(private val store: HrvstConsentStore) {
     fun revokeAll() {
         state.value = HrvstRules.revokeAll()
         store.save(state.value)
+    }
+
+    /**
+     * Back to undecided for every scope, in memory and in storage. Called on sign-out so the
+     * next person to sign in on this device does not inherit these answers.
+     */
+    fun reset() {
+        state.value = emptyMap()
+        store.clear()
     }
 }
