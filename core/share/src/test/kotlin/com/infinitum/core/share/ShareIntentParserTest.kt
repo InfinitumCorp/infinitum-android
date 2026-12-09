@@ -148,4 +148,12 @@ class ShareIntentParserTest {
         assertEquals(ShareKind.TEXT, result.kind)
         assertTrue(result.link == null)
     }
+
+    @Test
+    fun capNeverSplitsASurrogatePair() {
+        val raw = "a".repeat(ShareIntentParser.MAX_TEXT_CHARS - 1) + "😀" + "tail"
+        val text = ShareIntentParser.sanitizeText(raw)
+        assertEquals(ShareIntentParser.MAX_TEXT_CHARS - 1, text.length)
+        assertFalse(text.last().isHighSurrogate())
+    }
 }

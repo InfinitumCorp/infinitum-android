@@ -133,4 +133,10 @@ class ShortcutPlannerTest {
     fun emptyInputGivesEmptyOutput() {
         assertTrue(ShortcutPlanner.plan(emptyList(), scheme).isEmpty())
     }
+
+    @Test
+    fun labelCapNeverSplitsASurrogatePair() {
+        val label = ShortcutPlanner.cleanLabel("abcdefghi😀", ShortcutPlanner.MAX_SHORT_LABEL)
+        assertEquals("abcdefghi", label)
+    }
 }

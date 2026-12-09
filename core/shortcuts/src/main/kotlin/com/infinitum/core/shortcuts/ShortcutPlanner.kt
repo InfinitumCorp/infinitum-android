@@ -90,6 +90,9 @@ object ShortcutPlanner {
         }
         val collapsed = stripped.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
         if (collapsed.isEmpty()) return null
-        return if (collapsed.length <= max) collapsed else collapsed.substring(0, max).trimEnd()
+        if (collapsed.length <= max) return collapsed
+        // Never leave half of an emoji (a lone high surrogate) at the end of a launcher label.
+        val end = if (collapsed[max - 1].isHighSurrogate()) max - 1 else max
+        return collapsed.substring(0, end).trimEnd().ifEmpty { null }
     }
 }

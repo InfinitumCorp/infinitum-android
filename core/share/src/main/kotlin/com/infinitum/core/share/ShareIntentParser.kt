@@ -88,7 +88,10 @@ object ShareIntentParser {
                 if (keep) append(ch)
             }
         }.trim()
-        return if (cleaned.length <= MAX_TEXT_CHARS) cleaned else cleaned.substring(0, MAX_TEXT_CHARS).trimEnd()
+        if (cleaned.length <= MAX_TEXT_CHARS) return cleaned
+        // Do not cut an emoji or other supplementary character in half (a lone surrogate is invalid UTF-16).
+        val end = if (cleaned[MAX_TEXT_CHARS - 1].isHighSurrogate()) MAX_TEXT_CHARS - 1 else MAX_TEXT_CHARS
+        return cleaned.substring(0, end).trimEnd()
     }
 
     /**
