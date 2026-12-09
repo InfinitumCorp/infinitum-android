@@ -100,18 +100,21 @@ class CumulusIdAuth(
         val expected = pending
         pending = null
         val error = params["error"]
-        if (error != null) return fail("Cumulus ID returned: $error")
+        if (error != null) return fail("Cumulus ID returned: ${safeErrorCode(error)}")
         val code = params["code"]
         val state = params["state"]
         if (expected == null || state != expected.state) return fail("Sign-in state did not match. Try again.")
         if (code.isNullOrBlank()) return fail("No authorization code was returned.")
         return try {
             val token = exchanger.exchange(config, code, expected.verifier)
+            if (token.accessToken.isBlank()) return fail("Cumulus ID returned an empty access token.")
+            // A negative or absurd expires_in must not overflow into a session that never (or already) expires.
+            val ttlSeconds = token.expiresInSeconds.coerceIn(0L, MAX_TTL_SECONDS)
             val session = CumulusSession(
                 accessToken = token.accessToken,
                 idToken = token.idToken,
                 email = token.idToken?.let(::emailFromIdToken),
-                expiresAtMillis = clock() + token.expiresInSeconds * 1000,
+                expiresAtMillis = clock() + ttlSeconds * 1000,
             )
             store.save(session)
             AuthState.SignedIn(session).also { mutableState.value = it }
@@ -144,6 +147,15 @@ class CumulusIdAuth(
     private class PendingAuthorization(val state: String, val verifier: String)
 
     companion object {
+        /** Upper bound for a token lifetime taken from the server (30 days). */
+        const val MAX_TTL_SECONDS: Long = 30L * 24 * 60 * 60
+
+        /** The callback is attacker-controllable, so only a short RFC 6749-style error code is echoed back. */
+        internal fun safeErrorCode(error: String): String {
+            val cleaned = error.filter { it.isLetterOrDigit() && it.code < 128 || it == '_' || it == '-' || it == '.' }.take(64)
+            return cleaned.ifEmpty { "unknown_error" }
+        }
+
         /** Pure URL builder so the PKCE/CSRF parameters can be unit tested. */
         fun buildAuthorizeUrl(
             config: CumulusIdConfig,
@@ -177,16 +189,33 @@ class CumulusIdAuth(
 
         private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-        /** Parses the query string of a redirect URI without android.net.Uri (so it runs on the JVM). */
+        /**
+         * Parses the query string of a redirect URI without android.net.Uri (so it runs on the JVM).
+         * The redirect can be fired by any app or web page, so malformed percent-encoding is skipped
+         * instead of throwing, and a parameter that appears more than once is dropped as ambiguous
+         * (a repeated `state` or `code` then fails the state check instead of picking one silently).
+         */
         fun parseCallbackQuery(callbackUri: String): Map<String, String> {
-            val query = callbackUri.substringAfter('?', missingDelimiterValue = "").substringBefore('#')
+            val query = callbackUri.substringBefore('#').substringAfter('?', missingDelimiterValue = "")
             if (query.isEmpty()) return emptyMap()
-            return query.split('&').filter { it.isNotEmpty() }.associate { part ->
-                val key = part.substringBefore('=')
-                val value = part.substringAfter('=', missingDelimiterValue = "")
-                URLDecoder.decode(key, "UTF-8") to URLDecoder.decode(value, "UTF-8")
+            val result = LinkedHashMap<String, String>()
+            val repeated = HashSet<String>()
+            for (part in query.split('&')) {
+                if (part.isEmpty()) continue
+                val key = decodeOrNull(part.substringBefore('=')) ?: continue
+                val value = decodeOrNull(part.substringAfter('=', missingDelimiterValue = "")) ?: continue
+                if (key in result || key in repeated) {
+                    result.remove(key)
+                    repeated.add(key)
+                } else {
+                    result[key] = value
+                }
             }
+            return result
         }
+
+        private fun decodeOrNull(raw: String): String? =
+            try { URLDecoder.decode(raw, "UTF-8") } catch (e: IllegalArgumentException) { null }
 
         /** Opens the authorization URL in a Chrome Custom Tab. */
         fun launch(context: Context, authorizeUrl: String) {

@@ -128,4 +128,58 @@ class CumulusIdAuthTest {
         val result = auth.completeSignIn("com.infinitum.metatron://callback?error=access_denied")
         assertEquals(AuthState.Failed("Cumulus ID returned: access_denied"), result)
     }
+
+    @Test
+    fun malformedPercentEncodingIsSkippedNotThrown() {
+        val parsed = CumulusIdAuth.parseCallbackQuery("com.infinitum.metatron://callback?code=%zz&state=ok&bad%=1")
+        assertNull(parsed["code"])
+        assertEquals("ok", parsed["state"])
+    }
+
+    @Test
+    fun malformedCallbackFailsCleanly() = runBlocking {
+        val auth = CumulusIdAuth(config, FakeExchanger(), MemoryStore())
+        auth.beginSignIn(createAccount = false)
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?code=%E0%A4%A&state=%")
+        assertTrue(result is AuthState.Failed)
+    }
+
+    @Test
+    fun repeatedStateIsRejectedAsAmbiguous() = runBlocking {
+        val exchanger = FakeExchanger(TokenResult("at", null, 60))
+        val auth = CumulusIdAuth(config, exchanger, MemoryStore())
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state&state=forged")
+        assertTrue(result is AuthState.Failed)
+        assertNull(exchanger.lastVerifier)
+    }
+
+    @Test
+    fun providerErrorTextIsReducedToSafeCode() = runBlocking {
+        val auth = CumulusIdAuth(config, FakeExchanger(), MemoryStore())
+        auth.beginSignIn(createAccount = false)
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?error=Call+%2B7+now%3Cscript%3E")
+        assertEquals(AuthState.Failed("Cumulus ID returned: Call7nowscript"), result)
+    }
+
+    @Test
+    fun hugeOrNegativeExpiresInIsClamped() = runBlocking {
+        for ((expiresIn, expected) in listOf(Long.MAX_VALUE to 1_000L + CumulusIdAuth.MAX_TTL_SECONDS * 1000, -5L to 1_000L)) {
+            val store = MemoryStore()
+            val auth = CumulusIdAuth(config, FakeExchanger(TokenResult("at", null, expiresIn)), store, clock = { 1_000L })
+            val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+            auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state")
+            assertEquals(expected, store.session?.expiresAtMillis)
+        }
+    }
+
+    @Test
+    fun blankAccessTokenIsNotStored() = runBlocking {
+        val store = MemoryStore()
+        val auth = CumulusIdAuth(config, FakeExchanger(TokenResult("  ", null, 60)), store)
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        val result = auth.completeSignIn("com.infinitum.metatron://callback?code=abc&state=$state")
+        assertTrue(result is AuthState.Failed)
+        assertNull(store.session)
+    }
 }
