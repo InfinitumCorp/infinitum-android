@@ -75,7 +75,12 @@ class MailLibraryTest {
         val lib = library()
         assertTrue(lib.send("not-an-address", "Hi", "Body") is MailResult.Rejected)
         assertTrue(lib.send("", "Hi", "Body") is MailResult.Rejected)
+        assertTrue(lib.send("a@b..c", "Hi", "Body") is MailResult.Rejected)
+        assertTrue(lib.send("a@b.c.", "Hi", "Body") is MailResult.Rejected)
+        assertTrue(lib.send("a@b.c\u0000x", "Hi", "Body") is MailResult.Rejected)
+        assertTrue(lib.send("a".repeat(250) + "@b.co", "Hi", "Body") is MailResult.Rejected)
         assertTrue(lib.sent.value.isEmpty())
+        assertTrue(lib.send("first.last@mail.example.co.uk", "Hi", "Body") is MailResult.Ok)
     }
 
     @Test

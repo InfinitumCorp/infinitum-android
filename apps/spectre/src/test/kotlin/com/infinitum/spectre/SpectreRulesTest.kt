@@ -44,6 +44,11 @@ class SpectreRulesTest {
         assertTrue(SpectreRules.isPlausibleEmail("a@b.co"))
         assertFalse(SpectreRules.isPlausibleEmail("no-at-sign"))
         assertFalse(SpectreRules.isPlausibleEmail("a b@c.com"))
+        assertTrue(SpectreRules.isPlausibleEmail("first.last@mail.example.co.uk"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b..c"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@.b.c"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b.c."))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b.c\u0000x"))
     }
 
     @Test

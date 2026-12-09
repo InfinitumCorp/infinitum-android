@@ -58,11 +58,14 @@ object SpectreRules {
     /** Upper bound for one deal: 100,000,000.00 in cents. Keeps the demo honest and the math safe. */
     const val MAX_VALUE_CENTS = 10_000_000_000L
 
-    private val emailPattern = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    // Domain labels must be non-empty, so "a@b..c", "a@.b.c" and "a@b.c." are refused.
+    private val emailPattern = Regex("^[^@\\s]+@(?:[^@\\s.]+\\.)+[^@\\s.]+$")
 
     fun isPlausibleEmail(raw: String): Boolean {
         val email = raw.trim()
-        return email.length in 3..MAX_EMAIL_LENGTH && emailPattern.matches(email)
+        return email.length in 3..MAX_EMAIL_LENGTH &&
+            email.none { it.isISOControl() } &&
+            emailPattern.matches(email)
     }
 
     /**
