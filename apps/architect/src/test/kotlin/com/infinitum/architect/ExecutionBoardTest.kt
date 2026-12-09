@@ -206,4 +206,12 @@ class ExecutionBoardTest {
         assertEquals(BoardResult.Ok, b.removeItem("a"))
         assertEquals(2, b.items.value.size)
     }
+
+    @Test
+    fun doneItemCannotBeMadeToWaitOnAnOpenItem() {
+        val b = board()
+        assertTrue(b.block("c", "a") is BoardResult.Rejected)
+        assertEquals(Stage.DONE, b.stageOf("c"))
+        assertTrue(b.items.value.first { it.id == "c" }.blockedBy.isEmpty())
+    }
 }

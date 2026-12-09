@@ -101,8 +101,12 @@ class ExecutionBoard(
     fun block(itemId: String, blockerId: String): BoardResult {
         if (itemId == blockerId) return BoardResult.Rejected("An item cannot block itself")
         val item = find(itemId) ?: return BoardResult.Rejected("Unknown item")
-        if (find(blockerId) == null) return BoardResult.Rejected("Unknown blocker")
+        val blocker = find(blockerId) ?: return BoardResult.Rejected("Unknown blocker")
         if (blockerId in item.blockedBy) return BoardResult.NoChange
+        // An item may only be DONE with no open blockers; adding one afterwards would break that rule.
+        if (item.stage == Stage.DONE && blocker.stage != Stage.DONE) {
+            return BoardResult.Rejected("A done item cannot wait on an open one")
+        }
         // Adding itemId -> blockerId closes a waiting cycle whenever blockerId already waits,
         // directly or transitively, on itemId. A cycle would keep both items out of DONE forever
         // (each is blocked by the other) while also letting neither be removed. Refuse it.
