@@ -1918,6 +1918,9 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **FirmWallet:** a swap quote that overflows is refused (before, it came back as Ok with 0% impact). Watchlist symbols are ASCII only, so a Cyrillic lookalike of `ETH` is refused.
 - **Spectre:** a value with misplaced commas such as `1,20` is refused instead of being read as $120.
 - **Eidetic:** masked identifiers show at most a third of a short value, so a 5 or 6 character code is no longer mostly revealed.
+- **Sign-in (all apps):** a forged `://callback` with the wrong state, or a stateless error, no longer cancels the sign-in in flight, so the genuine redirect still completes. The code exchange finishes even if the screen rotates mid-exchange. A phone with no browser gets a clear error instead of a crash.
+- **All 13 apps:** one dependency container per process instead of one per screen instance. Rotating the phone no longer wipes in-memory data (Spectre leads, Fabric messages, the FirmWallet watchlist, Veil history) or creates another Amplitude instance, and the launch redirect is not replayed.
+- **CSV export:** the spreadsheet formula guard also covers full-width `＝ ＋ － ＠`.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
