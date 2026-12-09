@@ -31,7 +31,14 @@ class MetatronActivity : ComponentActivity() {
         // app last went to the background. Past the background limit, Cumulus ID sign-in is required.
         // Runs on process-death restores too (savedInstanceState != null). A rotation never leaves the
         // marker behind, because onStop skips it during a configuration change.
-        val backgroundedAt = lockPrefs().getLong(KEY_BACKGROUNDED_AT, -1L).takeIf { it >= 0 }
+        // An unreadable marker (wrong type from an older build) fails closed: treated as a very old
+        // background time, so the lock applies, and the bad value is removed so it cannot crash again.
+        val backgroundedAt = try {
+            lockPrefs().getLong(KEY_BACKGROUNDED_AT, -1L).takeIf { it >= 0 }
+        } catch (_: ClassCastException) {
+            lockPrefs().edit().remove(KEY_BACKGROUNDED_AT).apply()
+            0L
+        }
         if (container.auth.state.value is AuthState.SignedIn &&
             SessionLock.expiredSinceBackground(backgroundedAt, System.currentTimeMillis())
         ) {

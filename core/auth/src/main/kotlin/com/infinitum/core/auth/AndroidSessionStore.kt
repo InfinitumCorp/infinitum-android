@@ -14,14 +14,21 @@ class AndroidSessionStore(
 
     private val prefs = context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
-    override fun load(): CumulusSession? {
-        val token = prefs.getString(KEY_ACCESS, null) ?: return null
-        return CumulusSession(
-            accessToken = token,
-            idToken = prefs.getString(KEY_ID, null),
-            email = prefs.getString(KEY_EMAIL, null),
-            expiresAtMillis = prefs.getLong(KEY_EXPIRES, 0L),
-        )
+    // A value stored under a key with another type (an older build, a damaged file) makes the typed
+    // getters throw ClassCastException. That used to escape the auth constructor and crash every
+    // launch; now the unreadable session is dropped and the person is simply signed out.
+    override fun load(): CumulusSession? = try {
+        prefs.getString(KEY_ACCESS, null)?.let { token ->
+            CumulusSession(
+                accessToken = token,
+                idToken = prefs.getString(KEY_ID, null),
+                email = prefs.getString(KEY_EMAIL, null),
+                expiresAtMillis = prefs.getLong(KEY_EXPIRES, 0L),
+            )
+        }
+    } catch (_: ClassCastException) {
+        clear()
+        null
     }
 
     override fun save(session: CumulusSession) {
@@ -46,10 +53,17 @@ class AndroidSessionStore(
             .commit()
     }
 
-    override fun loadPending(): PendingAuthorization? {
-        val state = prefs.getString(KEY_PENDING_STATE, null) ?: return null
-        val verifier = prefs.getString(KEY_PENDING_VERIFIER, null) ?: return null
-        return PendingAuthorization(state, verifier, prefs.getLong(KEY_PENDING_AT, 0L))
+    override fun loadPending(): PendingAuthorization? = try {
+        val state = prefs.getString(KEY_PENDING_STATE, null)
+        val verifier = prefs.getString(KEY_PENDING_VERIFIER, null)
+        if (state == null || verifier == null) {
+            null
+        } else {
+            PendingAuthorization(state, verifier, prefs.getLong(KEY_PENDING_AT, 0L))
+        }
+    } catch (_: ClassCastException) {
+        clearPending()
+        null
     }
 
     override fun clearPending() {
