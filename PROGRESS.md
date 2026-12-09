@@ -1948,6 +1948,8 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Search:** no-break spaces and other Unicode spaces now separate words. No-break spaces are common in Russian text.
 - **Wallet:** the total of a balance feed that has not emitted yet is 0. Before, it threw an exception.
 - **CSV export:** a zero-width, bidi or BOM character before `=`, `+`, `-` or `@` no longer hides a formula from the guard. C1 control characters are removed.
+- **FirmWallet:** a comma typed as the decimal separator is kept, so "0,5" ETH means 0.5 ETH. Before, the comma was dropped and "0,5" became 5 ETH. This affected both Send and Swap, and Russian and European keyboards type a comma. Only ASCII digits and the first separator are kept.
+- **Node:** the sharing sliders round to the nearest whole number instead of truncating.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
