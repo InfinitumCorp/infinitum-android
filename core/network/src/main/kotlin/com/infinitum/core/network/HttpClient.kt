@@ -41,7 +41,14 @@ class HttpUrlConnectionClient(
                 doOutput = true
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                 setRequestProperty("Accept", "application/json")
-                outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                // Connecting happens on the first write: a DNS, TLS or timeout failure here must
+                // come back as code -1 like any other network error, not escape as an exception.
+                try {
+                    outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                } catch (e: IOException) {
+                    disconnect()
+                    return@withContext networkError(e)
+                }
                 readResponse(this)
             }
         }
@@ -72,11 +79,14 @@ class HttpUrlConnectionClient(
             val bytes = stream?.use { readCapped(it, maxBodyBytes) } ?: ByteArray(0)
             return HttpResponse(code, String(bytes, Charsets.UTF_8))
         } catch (e: IOException) {
-            return HttpResponse(code = -1, body = e.message ?: "network error")
+            return networkError(e)
         } finally {
             connection.disconnect()
         }
     }
+
+    private fun networkError(e: IOException): HttpResponse =
+        HttpResponse(code = -1, body = e.message ?: "network error")
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 

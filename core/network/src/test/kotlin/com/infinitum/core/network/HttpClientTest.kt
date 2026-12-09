@@ -33,4 +33,21 @@ class HttpClientTest {
             kotlinx.coroutines.runBlocking { HttpUrlConnectionClient().get("http://example.org/") }
         }
     }
+
+    @Test
+    fun postToUnreachableHostIsANetworkErrorNotAnException() {
+        // Port 1 on loopback refuses at once; the failure happens while writing the form body.
+        val response = kotlinx.coroutines.runBlocking {
+            HttpUrlConnectionClient(timeoutMillis = 2_000).postForm("https://127.0.0.1:1/token", mapOf("a" to "b"))
+        }
+        assertEquals(-1, response.code)
+    }
+
+    @Test
+    fun getFromUnreachableHostIsANetworkError() {
+        val response = kotlinx.coroutines.runBlocking {
+            HttpUrlConnectionClient(timeoutMillis = 2_000).get("https://127.0.0.1:1/")
+        }
+        assertEquals(-1, response.code)
+    }
 }
