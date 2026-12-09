@@ -167,12 +167,22 @@ fun AssistantScreen(assistant: AiClient) {
                 onClick = {
                     val text = draft.trim()
                     draft = ""
-                    transcript += ChatMessage(ChatMessage.Role.USER, text)
+                    val sent = ChatMessage(ChatMessage.Role.USER, text)
+                    transcript += sent
                     busy = true
                     scope.launch {
-                        val reply: AiReply = assistant.reply(transcript.toList())
-                        transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
-                        busy = false
+                        try {
+                            val reply: AiReply? = MetatronRules.safeReply(assistant, transcript.toList())
+                            if (reply != null) {
+                                transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
+                            } else {
+                                // The assistant failed: take the message back so it can be sent again.
+                                transcript.remove(sent)
+                                if (draft.isEmpty()) draft = text
+                            }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Accent),
