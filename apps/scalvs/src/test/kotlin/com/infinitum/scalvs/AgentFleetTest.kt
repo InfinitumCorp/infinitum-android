@@ -101,4 +101,19 @@ class AgentFleetTest {
         assertFalse(f.requestApproval(ApprovalRequest("r1", "b", "Dup", "")))
         assertFalse(f.requestApproval(ApprovalRequest("r9", "missing", "Orphan", "")))
     }
+
+    @Test
+    fun approvalDoesNotResumeAnAgentTheOperatorPaused() {
+        val f = fleet()
+        assertTrue(f.setPaused("a", paused = true))
+        assertTrue(f.requestApproval(ApprovalRequest("r9", "a", "Deploy", "detail")))
+        assertEquals(AgentStatus.NEEDS_APPROVAL, f.statusOf("a"))
+        assertTrue(f.decide("r9", ApprovalDecision.APPROVED))
+        assertEquals(AgentStatus.PAUSED, f.statusOf("a"))
+        // The next round for the now-resumed agent approves back to running as usual.
+        assertTrue(f.setPaused("a", paused = false))
+        assertTrue(f.requestApproval(ApprovalRequest("r10", "a", "Deploy", "detail")))
+        assertTrue(f.decide("r10", ApprovalDecision.APPROVED))
+        assertEquals(AgentStatus.RUNNING, f.statusOf("a"))
+    }
 }
