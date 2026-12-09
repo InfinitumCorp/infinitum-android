@@ -1937,8 +1937,8 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Cumulus:** tapping a folder opens it. Before this, folders showed "Open" but could not be entered.
 - **Analytics:** a signed-in app no longer sends a "signin" page view on every start.
 - **Launch after damaged storage:** a stored value of the wrong type (left by an older build or a damaged file) no longer crash-loops the app on every launch. This covers the Cumulus ID session in all 13 apps, which now reads as signed out, Throne settings, which fall back to defaults, and Metatron's background-lock marker, which fails closed so the lock still applies.
-- **Veil:** if the page's renderer process crashes or is killed for memory, Veil now replaces the browser view instead of the whole app closing.
-- **Metatron:** a dark-mode, locale or font-size change no longer restarts the idle-lock clock. Before, these changes could postpone the idle lock indefinitely without any touch.
+- **Veil:** if the page's renderer process crashes or is killed for memory, Veil now replaces the browser view instead of the whole app closing. After three renderer losses in a row it stops reloading on its own.
+- **Metatron:** a dark-mode, locale or font-size change no longer restarts the idle-lock clock. Before, these changes could postpone the idle lock indefinitely without any touch. A configuration change also no longer counts as a trip to the background, and a fresh sign-in starts the lock clock before the first lock check.
 - **Sign-in:** if the same redirect arrives twice while the code exchange is still running, the screen no longer flashes Failed.
 - **Sign-in (all 13 apps):** the Cumulus ID redirect now returns to the app screen that is already open (`launchMode="singleTask"`). Before, the redirect stacked a second copy of the screen on top of the sign-in tab, and Back led to a stale sign-in page. Checked on the test phone.
 - **Node:** the Wi-Fi scan permission prompt now appears on Android 12. Android 12 ignores a precise-location request that does not also ask for approximate location, so Node now requests both on Android 8-12. Lint found this.
@@ -1948,7 +1948,7 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Search:** no-break spaces and other Unicode spaces now separate words. No-break spaces are common in Russian text.
 - **Wallet:** the total of a balance feed that has not emitted yet is 0. Before, it threw an exception.
 - **CSV export:** a zero-width, bidi or BOM character before `=`, `+`, `-` or `@` no longer hides a formula from the guard. C1 control characters are removed.
-- **FirmWallet:** a comma typed as the decimal separator is kept, so "0,5" ETH means 0.5 ETH. Before, the comma was dropped and "0,5" became 5 ETH. This affected both Send and Swap, and Russian and European keyboards type a comma. Only ASCII digits and the first separator are kept.
+- **FirmWallet:** a comma typed as the decimal separator is kept, so "0,5" ETH means 0.5 ETH. Before, the comma was dropped and "0,5" became 5 ETH. This affected both Send and Swap, and Russian and European keyboards type a comma. Commas next to a dot, or several commas, are read as thousands separators ("1,000.5" is 1000.5). A pasted "1,000" could mean 1 or 1000, so that edit and a second decimal point are refused, and the field keeps its previous text. Only ASCII digits are kept.
 - **Node:** the sharing sliders round to the nearest whole number instead of truncating.
 - **Sign-in (all apps):** a token response with `"access_token": null` no longer signs the person in with the literal token text "null". A null id token or email claim is also no longer read as "null". A `token_type` other than Bearer is refused. Token parsing now has JVM tests, using `org.json` as a test-only dependency.
 
