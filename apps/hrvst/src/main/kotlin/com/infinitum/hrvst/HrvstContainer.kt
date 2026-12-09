@@ -24,6 +24,19 @@ class HrvstContainer(context: Context) {
     val consent: HrvstConsentController = HrvstConsentController(SharedPrefsHrvstConsentStore(context))
 
     companion object {
+        @Volatile
+        private var instance: HrvstContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): HrvstContainer =
+            instance ?: synchronized(this) {
+                instance ?: HrvstContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.hrvst://callback"
     }
 }

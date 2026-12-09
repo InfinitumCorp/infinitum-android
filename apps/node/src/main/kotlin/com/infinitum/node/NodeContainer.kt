@@ -49,6 +49,19 @@ class NodeContainer(context: Context) {
     )
 
     companion object {
+        @Volatile
+        private var instance: NodeContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): NodeContainer =
+            instance ?: synchronized(this) {
+                instance ?: NodeContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.node://callback"
 
         private fun grantedScanPermissions(context: Context): Set<String> =

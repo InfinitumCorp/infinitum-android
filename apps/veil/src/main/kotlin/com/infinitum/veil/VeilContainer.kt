@@ -20,6 +20,19 @@ class VeilContainer(context: Context) {
     val history: VeilHistory = VeilHistory()
 
     companion object {
+        @Volatile
+        private var instance: VeilContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): VeilContainer =
+            instance ?: synchronized(this) {
+                instance ?: VeilContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.veil://callback"
     }
 }

@@ -26,6 +26,19 @@ class ArchitectContainer(context: Context) {
     val board: ExecutionBoard = ExecutionBoard()
 
     companion object {
+        @Volatile
+        private var instance: ArchitectContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): ArchitectContainer =
+            instance ?: synchronized(this) {
+                instance ?: ArchitectContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.architect://callback"
     }
 }

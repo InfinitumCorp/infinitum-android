@@ -22,7 +22,7 @@ class MetatronActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        container = MetatronContainer(this)
+        container = MetatronContainer.get(this)
         // The live lock below starts fresh with every new process, so a session restored from storage
         // after the app was swiped away or killed in the background is checked against the time the
         // app last went to the background. Past the background limit, Cumulus ID sign-in is required.
@@ -45,7 +45,9 @@ class MetatronActivity : ComponentActivity() {
                 if (state is AuthState.SignedIn) sessionLock.start(System.currentTimeMillis())
             }
         }
-        handleCallback(intent)
+        // A recreated activity (rotation, process restore) re-reads its launch intent; the redirect
+        // in it was already handled, so only a fresh launch completes sign-in from it.
+        if (savedInstanceState == null) handleCallback(intent)
     }
 
     override fun onStop() {
