@@ -1894,3 +1894,27 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 68 - 2026-12-09/10 (Europe/Moscow), CODING-BOT-6 branch qwen6h/infinitum-android-20261209
+
+### Fixed (logic, security and privacy only; no screen, layout, style or copy changed)
+- **core:auth (all 13 apps):** the PKCE verifier and state are now kept in the app's private session prefs (10 minute limit), so Cumulus ID sign-in survives a rotation or process death while the Custom Tab is open. A redirect delivered again with nothing in flight (the launch intent re-read after rotation) no longer flips a signed-in person to Failed. Malformed percent-encoding in the redirect no longer crashes `completeSignIn`; repeated `state`/`code` parameters are refused; only a sanitized error code is echoed; `expires_in` is clamped to 0..30 days; a blank access token is refused.
+- **core:analytics:** Amplitude is now configured explicitly per the analytics rule (the earlier note above said this still needed checking). Settings: sessions-only autocapture, no remote config, no diagnostics, no location listening, no advertising or App Set ID as the device id. Tracking options turn off IP, city, DMA, lat/lng, ADID, App Set ID and carrier. This replaces the deprecated `trackingSessionEvents` flag.
+- **core:network:** response bodies are capped at 2 MiB. A larger body becomes a network error instead of being read into memory.
+- **core:crashlog:** crash messages also redact JSON-style secrets (`"access_token":"..."`) and `Bearer`/`Basic` credentials.
+- **core:support:** header values and section titles now go through `PiiRedactor` and are capped at 512 characters. Before this, only section bodies were redacted.
+- **core:share, core:shortcuts:** length caps no longer cut an emoji in half.
+- **Cumulus:** the drive quota check no longer overflows for huge sizes. Item ids stay unique after a delete followed by an add. A mail subject with a line break is refused (header injection).
+- **Veil:** `example.com:8443/path` opens as an address instead of being refused as an unknown scheme.
+- **Fabric:** the https endpoint check is strict. It refuses credentials, whitespace, a missing host and bad ports.
+- **Scalvs:** approving a request no longer resumes an agent that the operator had paused.
+- **Architect:** a DONE item can no longer be made to wait on an open item.
+- **Node:** withdrawing Share my network anywhere switches sharing off at once. Before, this only happened while the Share screen was open.
+
+### Verification
+- `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
+- Installed Metatron and Node debug builds on the TECNO KM4 test phone and launched both. A forged or malformed `com.infinitum.node://callback` redirect did not crash the app.
+- `connectedDebugAndroidTest` was not run because there are no androidTest sources.
+
+### Needs William's decision
+- What to do when a blocker is reopened while items that depend on it are already DONE. Today they stay DONE.
