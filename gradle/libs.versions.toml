@@ -11,6 +11,7 @@ webkit = "1.12.1"
 coroutines = "1.9.0"
 amplitude = "1.37.1"
 junit = "4.13.2"
+orgJson = "20250517"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,6 +30,8 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 amplitude-analytics-android = { group = "com.amplitude", name = "analytics-android", version.ref = "amplitude" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+# JVM unit tests only: the real org.json in place of the android.jar stub.
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

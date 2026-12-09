@@ -250,7 +250,8 @@ class CumulusIdAuth(
         fun emailFromIdToken(idToken: String): String? = runCatching {
             val payload = idToken.split('.').getOrNull(1) ?: return null
             val json = JSONObject(String(java.util.Base64.getUrlDecoder().decode(payload), Charsets.UTF_8))
-            json.optString("email").ifBlank { null }
+            // opt + String check: optString turns a JSON null into the text "null" on Android.
+            (json.opt("email") as? String)?.takeIf { it.isNotBlank() }
         }.getOrNull()
 
         private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -321,11 +322,34 @@ class HttpTokenExchanger(private val http: HttpClient) : TokenExchanger {
             ),
         )
         check(response.isSuccess) { "token endpoint returned HTTP ${response.code}" }
-        val json = JSONObject(response.body)
-        return TokenResult(
-            accessToken = json.getString("access_token"),
-            idToken = json.optString("id_token").ifBlank { null },
-            expiresInSeconds = json.optLong("expires_in", 3600L),
-        )
+        return parseTokenResponse(response.body)
+    }
+
+    companion object {
+        const val DEFAULT_EXPIRES_IN_SECONDS = 3600L
+
+        /**
+         * Reads a token endpoint response. org.json turns a JSON null into the text "null" through
+         * getString/optString, which used to become an access token "null" (a signed-in session with
+         * a useless token) or an id token "null". Only real non-blank strings are accepted here; a
+         * missing or non-string access token throws, which the caller reports as a failed sign-in.
+         * A token_type other than Bearer is refused, since the apps only send Bearer tokens.
+         */
+        fun parseTokenResponse(body: String): TokenResult {
+            val json = JSONObject(body)
+            val accessToken = (json.opt("access_token") as? String)?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("token response has no access_token")
+            val tokenType = json.opt("token_type") as? String
+            check(tokenType == null || tokenType.equals("Bearer", ignoreCase = true)) {
+                "unsupported token_type"
+            }
+            val idToken = (json.opt("id_token") as? String)?.takeIf { it.isNotBlank() }
+            val expiresIn = when (val raw = json.opt("expires_in")) {
+                is Number -> raw.toLong()
+                is String -> raw.trim().toLongOrNull() ?: DEFAULT_EXPIRES_IN_SECONDS
+                else -> DEFAULT_EXPIRES_IN_SECONDS
+            }
+            return TokenResult(accessToken = accessToken, idToken = idToken, expiresInSeconds = expiresIn)
+        }
     }
 }
