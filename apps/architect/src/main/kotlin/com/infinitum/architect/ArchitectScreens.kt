@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +68,7 @@ fun BoardScreen(board: ExecutionBoard) {
     val workItems by board.items.collectAsState()
     val projects by board.projects.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Board")
@@ -167,7 +169,7 @@ fun BoardActivityScreen(board: ExecutionBoard) {
             )
         } else {
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
-                items(log, key = { "${it.timestampMillis}-${it.message}" }) { entry ->
+                itemsIndexed(log, key = { index, it -> "$index-${it.timestampMillis}" }) { _, entry ->
                     InfinitumListRow(
                         title = entry.message,
                         subtitle = "T+${entry.timestampMillis}",

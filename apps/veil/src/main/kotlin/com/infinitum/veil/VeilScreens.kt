@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -202,7 +203,7 @@ fun PrivacyScreen(history: VeilHistory) {
             )
         }
         LazyColumn {
-            items(entries, key = { it }) { url ->
+            itemsIndexed(entries, key = { index, it -> "$index-$it" }) { _, url ->
                 InfinitumListRow(title = url.removePrefix("https://").take(48), subtitle = "Visited")
                 InfinitumDivider()
             }

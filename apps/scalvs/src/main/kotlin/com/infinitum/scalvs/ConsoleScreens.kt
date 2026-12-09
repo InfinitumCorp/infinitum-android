@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,7 @@ fun ActivityScreen(fleet: AgentFleet) {
 fun ConsoleScreen(assistant: AiClient) {
     val scope = rememberCoroutineScope()
     val transcript = remember { mutableStateListOf<ChatMessage>() }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {

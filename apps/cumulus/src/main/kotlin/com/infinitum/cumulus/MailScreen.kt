@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -104,7 +105,7 @@ private fun SentList(sent: List<MailLibrary.SentMail>, onBack: () -> Unit) {
             modifier = Modifier.padding(top = 4.dp),
         )
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            items(sent, key = { "${it.sentAt}-${it.to}-${it.subject}" }) { item ->
+            itemsIndexed(sent, key = { index, it -> "$index-${it.sentAt}" }) { _, item ->
                 InfinitumListRow(
                     title = item.subject,
                     subtitle = "To ${item.to}",

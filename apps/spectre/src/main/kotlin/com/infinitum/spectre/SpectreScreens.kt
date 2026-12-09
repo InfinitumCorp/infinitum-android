@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -137,8 +138,8 @@ private fun LeadPipelineRow(
 @Composable
 fun ContactsScreen(repository: SpectreRepository) {
     val leads by repository.leads.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var showForm by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showForm by rememberSaveable { mutableStateOf(false) }
 
     val visible = SpectreRules.sortForDisplay(leads.filter { SpectreRules.matchesQuery(it, query) })
 
@@ -181,11 +182,11 @@ fun ContactsScreen(repository: SpectreRepository) {
 
 @Composable
 private fun NewLeadForm(repository: SpectreRepository, onDone: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var company by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var value by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var company by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var value by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

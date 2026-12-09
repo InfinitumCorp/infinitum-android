@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,7 +83,7 @@ fun DashboardScreen(wallet: WalletRepository) {
             )
             Text(text = "Holdings", color = InfinitumColors.Ink, style = MaterialTheme.typography.titleLarge)
             LazyColumn {
-                items(holdings, key = { it.symbol }) { token ->
+                itemsIndexed(holdings, key = { index, it -> "$index-${it.symbol}" }) { _, token ->
                     InfinitumListRow(
                         title = token.name,
                         subtitle = "%.2f %s".format(token.amount, token.symbol),
@@ -132,7 +134,7 @@ fun CommandsScreen() {
 fun AssistantScreen(assistant: AiClient) {
     val scope = rememberCoroutineScope()
     val transcript = remember { mutableStateListOf<ChatMessage>() }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
