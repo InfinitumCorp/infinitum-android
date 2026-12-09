@@ -36,6 +36,14 @@ data class CrashReport(
             "(?i)(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code)=([^&\\s,;]+)",
         )
 
+        /** JSON-style `"access_token": "value"` pairs, e.g. a token endpoint body echoed in an exception. */
+        private val SECRET_JSON = Regex(
+            "(?i)\"(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code|code_verifier)\"\\s*:\\s*\"[^\"]*\"",
+        )
+
+        /** `Authorization: Bearer <token>` or `Basic <credentials>` header values. */
+        private val AUTH_SCHEME = Regex("(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+")
+
         /** Builds a report from a throwable. Never throws for well-formed input. */
         fun from(timestampMillis: Long, threadName: String, throwable: Throwable): CrashReport {
             val causes = generateSequence(throwable.cause) { it.cause }
@@ -56,6 +64,8 @@ data class CrashReport(
         internal fun sanitizeMessage(raw: String?): String? {
             if (raw == null) return null
             val redacted = SECRET_PARAM.replace(raw) { match -> "${match.groupValues[1]}=[redacted]" }
+                .let { text -> SECRET_JSON.replace(text) { match -> "\"${match.groupValues[1]}\":\"[redacted]\"" } }
+                .let { text -> AUTH_SCHEME.replace(text) { match -> "${match.groupValues[1]} [redacted]" } }
             return if (redacted.length <= MAX_MESSAGE_CHARS) {
                 redacted
             } else {

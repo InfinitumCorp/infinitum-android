@@ -85,4 +85,15 @@ class CrashReportTest {
         assertEquals(CrashReport.MAX_MESSAGE_CHARS, report.threadName.length)
         assertFalse(report.toText().isEmpty())
     }
+
+    @Test
+    fun `json secrets and bearer tokens are redacted`() {
+        val message = CrashReport.sanitizeMessage(
+            "body {\"access_token\": \"eyJabc.def\", \"code_verifier\":\"v1\", \"user\":\"ok\"} Authorization: Bearer abc.DEF-123",
+        )
+        assertEquals(
+            "body {\"access_token\":\"[redacted]\", \"code_verifier\":\"[redacted]\", \"user\":\"ok\"} Authorization: Bearer [redacted]",
+            message,
+        )
+    }
 }
