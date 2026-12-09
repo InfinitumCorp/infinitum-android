@@ -98,6 +98,10 @@ class CumulusIdAuth(
 
     private var pending: PendingAuthorization? = null
 
+    /** True while a code exchange runs; a duplicate redirect arriving meanwhile must not report Failed. */
+    @Volatile
+    private var exchangeInFlight = false
+
     /** Builds the authorization URL and remembers the PKCE verifier and state for the callback. */
     fun beginSignIn(createAccount: Boolean): String {
         val verifier = Pkce.newVerifier(random)
@@ -120,6 +124,9 @@ class CumulusIdAuth(
         // re-read after a rotation) must not knock an already signed-in person out.
         val current = mutableState.value
         if (expected == null && current is AuthState.SignedIn) return current
+        // The same redirect delivered twice (onNewIntent plus a re-read launch intent) while the first
+        // exchange is still running: the first one owns the outcome, so do not flash Failed over it.
+        if (expected == null && exchangeInFlight) return current
         val code = params["code"]
         val state = params["state"]
         // The callback scheme can be fired by any app or web page. Only a redirect carrying the
@@ -136,7 +143,12 @@ class CumulusIdAuth(
         if (code.isNullOrBlank()) return fail("No authorization code was returned.")
         // The single-use code is spent once the exchange starts. Finish it even if the caller's
         // scope is cancelled (rotation, activity finishing), so the session is not lost.
-        return withContext(NonCancellable) { exchangeAndStore(code, expected.verifier) }
+        exchangeInFlight = true
+        return try {
+            withContext(NonCancellable) { exchangeAndStore(code, expected.verifier) }
+        } finally {
+            exchangeInFlight = false
+        }
     }
 
     private suspend fun exchangeAndStore(code: String, verifier: String): AuthState {

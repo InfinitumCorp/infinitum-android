@@ -298,4 +298,29 @@ class CumulusIdAuthTest {
         assertTrue(auth.state.value is AuthState.Failed)
         assertNull(store.pendingRecord)
     }
+
+    @Test
+    fun duplicateRedirectDuringExchangeDoesNotFlashFailed() = runBlocking {
+        val store = PersistingStore()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : TokenExchanger {
+            override suspend fun exchange(config: CumulusIdConfig, code: String, verifier: String): TokenResult {
+                gate.await()
+                return TokenResult("at", null, 60)
+            }
+        }
+        val auth = CumulusIdAuth(config, slow, store)
+        val state = CumulusIdAuth.parseCallbackQuery(auth.beginSignIn(createAccount = false))["state"]
+        val redirect = "com.infinitum.metatron://callback?code=abc&state=$state"
+        val first = launch { auth.completeSignIn(redirect) }
+        kotlinx.coroutines.yield()
+        val second = auth.completeSignIn(redirect)
+        assertTrue(second is AuthState.Pending)
+        assertTrue(auth.state.value is AuthState.Pending)
+        gate.complete(Unit)
+        first.join()
+        assertTrue(auth.state.value is AuthState.SignedIn)
+        // Once the exchange is over, a stray replay with nothing in flight keeps the session.
+        assertTrue(auth.completeSignIn(redirect) is AuthState.SignedIn)
+    }
 }
