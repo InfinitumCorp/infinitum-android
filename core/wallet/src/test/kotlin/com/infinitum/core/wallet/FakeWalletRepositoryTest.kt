@@ -46,4 +46,23 @@ class FakeWalletRepositoryTest {
     fun emptyHoldingsYieldZero() = runTest {
         assertEquals(0.0, FakeWalletRepository(emptyList()).totalUsd(), 1e-9)
     }
+
+    @Test
+    fun totalUsdSkipsBrokenValues() = runTest {
+        val repo = FakeWalletRepository(
+            holdings = listOf(
+                TokenBalance("A", "A", 1.0, 100.0),
+                TokenBalance("B", "B", 1.0, Double.NaN),
+                TokenBalance("C", "C", 1.0, Double.POSITIVE_INFINITY),
+                TokenBalance("D", "D", 1.0, -50.0),
+            ),
+        )
+        assertEquals(100.0, repo.totalUsd(), 1e-9)
+    }
+
+    @Test
+    fun totalUsdOverflowIsCapped() {
+        val big = TokenBalance("A", "A", 1.0, Double.MAX_VALUE)
+        assertEquals(Double.MAX_VALUE, listOf(big, big).totalFiatUsd(), 0.0)
+    }
 }

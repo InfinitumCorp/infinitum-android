@@ -18,8 +18,17 @@ interface WalletRepository {
     /** Emits the current balances. Implementations may re-emit as prices or holdings change. */
     fun balances(): Flow<List<TokenBalance>>
 
-    /** Total fiat value across all holdings. */
-    suspend fun totalUsd(): Double = balances().first().sumOf { it.fiatValueUsd }
+    /** Total fiat value across all holdings. See [totalFiatUsd] for how bad values are handled. */
+    suspend fun totalUsd(): Double = balances().first().totalFiatUsd()
+}
+
+/**
+ * Sum of fiat values. A NaN, infinite or negative value (a broken price feed) is left out instead
+ * of turning the whole total into NaN or Infinity; a sum that overflows is capped at Double.MAX_VALUE.
+ */
+fun List<TokenBalance>.totalFiatUsd(): Double {
+    val total = sumOf { b -> b.fiatValueUsd.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0 }
+    return if (total.isFinite()) total else Double.MAX_VALUE
 }
 
 /** Fake wallet with fixed demo holdings, used until a real backend is wired. */

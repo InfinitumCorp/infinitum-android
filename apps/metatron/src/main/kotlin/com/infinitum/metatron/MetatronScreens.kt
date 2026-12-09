@@ -39,6 +39,7 @@ import com.infinitum.core.designsystem.InfinitumSecondaryButton
 import com.infinitum.core.designsystem.InfinitumTopBar
 import com.infinitum.core.designsystem.VerticalGap
 import com.infinitum.core.wallet.TokenBalance
+import com.infinitum.core.wallet.totalFiatUsd
 import com.infinitum.core.wallet.WalletRepository
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,7 @@ fun DashboardScreen(wallet: WalletRepository) {
     val holdings by produceState<List<TokenBalance>>(initialValue = emptyList(), wallet) {
         wallet.balances().collect { value = it }
     }
-    val totalUsd = holdings.sumOf { it.fiatValueUsd }
+    val totalUsd = holdings.totalFiatUsd()
     val running = MetatronRules.demoCommands.count { it.running }
 
     Column(modifier = Modifier.fillMaxSize()) {
