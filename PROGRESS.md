@@ -1911,6 +1911,7 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **Architect:** a DONE item can no longer be made to wait on an open item.
 - **Node:** withdrawing Share my network anywhere switches sharing off at once. Before, this only happened while the Share screen was open.
 - **Metatron:** the background lock now also applies after the app is swiped away or killed. The time the app went to the background is stored, and a cold start past the 1 minute limit asks for Cumulus ID sign-in again. Before this fix, the in-memory lock reset with each new process.
+- **All 13 apps:** each app now declares `data_extraction_rules.xml`, which excludes all app data from cloud backup and from device-to-device transfer. On Android 12+, `allowBackup="false"` alone does not stop a phone-to-phone transfer, so Cumulus ID tokens could have been copied to a new phone.
 
 ### Verification
 - `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
