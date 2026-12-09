@@ -73,10 +73,12 @@ class MetatronActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // A configuration change (rotation, dark mode, locale) is not a trip to the background: the
+        // activity comes straight back, and counting it would refresh the idle clock on return.
+        if (isChangingConfigurations) return
         val now = System.currentTimeMillis()
         sessionLock.onBackground(now)
-        // Skip the marker on a configuration change: the activity comes straight back.
-        if (!isChangingConfigurations) lockPrefs().edit().putLong(KEY_BACKGROUNDED_AT, now).apply()
+        lockPrefs().edit().putLong(KEY_BACKGROUNDED_AT, now).apply()
     }
 
     override fun onStart() {
@@ -99,9 +101,15 @@ class MetatronActivity : ComponentActivity() {
 
     /** Signed-in session past its idle or background limit: drop it so the sign-in screen returns. */
     private fun enforceSessionLock(): Boolean {
-        if (container.auth.state.value !is AuthState.SignedIn) return false
+        val signedIn = container.auth.state.value is AuthState.SignedIn
+        // Arm the lock for a sign-in that just completed, even if the state collector has not run
+        // yet; otherwise a touch or tick in between would see the old lock and sign the person out.
+        container.lockGuard.onAuthState(signedIn, System.currentTimeMillis())
+        if (!signedIn) return false
         if (sessionLock.isLocked(System.currentTimeMillis())) {
             container.auth.signOut()
+            // Disarm now, so the next sign-in always starts a fresh clock.
+            container.lockGuard.onAuthState(signedIn = false, now = System.currentTimeMillis())
             return true
         }
         return false
