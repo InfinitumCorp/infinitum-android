@@ -91,6 +91,30 @@ object WalletRules {
     }
 
     /** Format check only. It does not verify the EIP-55 checksum or that the address is live. */
+    /** Longest amount text the Send and Swap fields keep. */
+    const val MAX_AMOUNT_CHARS = 16
+
+    /**
+     * Cleans typed amount text. A comma is a decimal separator (Russian and European keyboards), so
+     * "0,5" stays 0.5 instead of losing the comma and becoming "05" (5 ETH). Only ASCII digits and
+     * the first separator are kept, so the text always parses with toDoubleOrNull.
+     */
+    fun sanitizeAmountInput(raw: String): String {
+        val out = StringBuilder()
+        var seenSeparator = false
+        for (c in raw) {
+            when {
+                c in '0'..'9' -> out.append(c)
+                (c == '.' || c == ',') && !seenSeparator -> {
+                    seenSeparator = true
+                    out.append('.')
+                }
+            }
+            if (out.length >= MAX_AMOUNT_CHARS) break
+        }
+        return out.toString()
+    }
+
     fun isLikelyEvmAddress(address: String): Boolean =
         Regex("^0x[0-9a-fA-F]{40}$").matches(address.trim())
 }

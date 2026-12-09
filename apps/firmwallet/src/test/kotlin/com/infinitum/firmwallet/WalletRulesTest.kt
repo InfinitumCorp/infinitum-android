@@ -150,4 +150,16 @@ class WalletRulesTest {
         assertTrue(w.add("usdc") is RuleResult.Ok)
         assertEquals(listOf("ETH", "USDC"), w.all())
     }
+
+    @Test
+    fun amountInputKeepsCommaAsDecimalSeparator() {
+        assertEquals("0.5", WalletRules.sanitizeAmountInput("0,5"))
+        assertEquals("1.25", WalletRules.sanitizeAmountInput("1.25"))
+        // Only the first separator counts: "1.2.5" is 1.25, "12,5.0" is 12.50.
+        assertEquals("1.25", WalletRules.sanitizeAmountInput("1.2.5"))
+        assertEquals("12.50", WalletRules.sanitizeAmountInput("12,5.0"))
+        // Arabic-Indic digits, spaces and letters are dropped; the result always parses.
+        assertEquals("3", WalletRules.sanitizeAmountInput("٣ 3 ETH"))
+        assertEquals(WalletRules.MAX_AMOUNT_CHARS, WalletRules.sanitizeAmountInput("9".repeat(40)).length)
+    }
 }

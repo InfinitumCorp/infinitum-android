@@ -91,7 +91,7 @@ fun SendForm(ethBalance: Double) {
         )
         OutlinedTextField(
             value = amountText,
-            onValueChange = { amountText = it.filter { c -> c.isDigit() || c == '.' }.take(16) },
+            onValueChange = { amountText = WalletRules.sanitizeAmountInput(it) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -143,7 +143,7 @@ fun SwapScreen() {
         )
         OutlinedTextField(
             value = input,
-            onValueChange = { input = it.filter { c -> c.isDigit() || c == '.' }.take(16) },
+            onValueChange = { input = WalletRules.sanitizeAmountInput(it) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
