@@ -25,7 +25,13 @@ object RelativeTime {
     private const val MONTH_MS = 30 * DAY_MS
 
     fun describe(nowMillis: Long, thenMillis: Long): String {
-        val age = nowMillis - thenMillis
+        // Subtracting far-apart instants (a Long.MIN_VALUE "never" sentinel, a corrupt timestamp) can
+        // overflow and flip the sign, so a very old time would read as "just now" or the reverse.
+        val age = try {
+            Math.subtractExact(nowMillis, thenMillis)
+        } catch (e: ArithmeticException) {
+            if (thenMillis > nowMillis) return "just now" else Long.MAX_VALUE
+        }
         if (age < MINUTE_MS) return "just now"
         return when {
             age < HOUR_MS -> "${age / MINUTE_MS} min ago"
