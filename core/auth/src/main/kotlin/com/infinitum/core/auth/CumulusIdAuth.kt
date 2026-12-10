@@ -296,6 +296,8 @@ class CumulusIdAuth(
                 return true
             } catch (e: ActivityNotFoundException) {
                 // No Custom Tabs provider; try a plain browser below.
+            } catch (e: SecurityException) {
+                // A provider that is not exported to us (seen on some OEM builds); try a plain browser.
             }
             return try {
                 val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -303,6 +305,8 @@ class CumulusIdAuth(
                 context.startActivity(view)
                 true
             } catch (e: ActivityNotFoundException) {
+                false
+            } catch (e: SecurityException) {
                 false
             }
         }
