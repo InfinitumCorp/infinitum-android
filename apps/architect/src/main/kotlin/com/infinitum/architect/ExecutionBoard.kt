@@ -74,6 +74,14 @@ class ExecutionBoard(
                 return BoardResult.Rejected("Blocked by ${open.joinToString { it.title }}")
             }
         }
+        // Reopening an item that a DONE item waits on would leave that item done with an open
+        // blocker, the same state block() refuses. Reopen the done dependants first.
+        if (item.stage == Stage.DONE) {
+            val doneDependants = itemsState.value.filter { itemId in it.blockedBy && it.stage == Stage.DONE }
+            if (doneDependants.isNotEmpty()) {
+                return BoardResult.Rejected("Done items wait on it: ${doneDependants.joinToString { it.title }}")
+            }
+        }
         replace(item.copy(stage = target))
         log("Moved \"${item.title}\" to ${target.label()}")
         return BoardResult.Ok
@@ -91,7 +99,10 @@ class ExecutionBoard(
         val clean = title.trim()
         if (clean.isEmpty()) return null
         if (projectsState.value.none { it.id == projectId }) return null
-        val item = WorkItem(id = "w${nextId++}", projectId = projectId, title = clean)
+        // Skip ids already on the board (seeded or injected items), so a new item never shares an id.
+        var id: String
+        do { id = "w${nextId++}" } while (find(id) != null)
+        val item = WorkItem(id = id, projectId = projectId, title = clean)
         itemsState.value = itemsState.value + item
         log("Added \"$clean\"")
         return item
@@ -174,7 +185,12 @@ class ExecutionBoard(
     }
 
     private fun log(message: String) {
-        activityState.value = listOf(BoardActivity(clock(), message)) + activityState.value
+        activityState.value = (listOf(BoardActivity(clock(), message)) + activityState.value).take(MAX_ACTIVITY)
+    }
+
+    companion object {
+        /** Newest activity lines kept; older ones are dropped so a long session cannot grow memory without bound. */
+        const val MAX_ACTIVITY = 200
     }
 
     private fun Stage.label(): String = when (this) {
