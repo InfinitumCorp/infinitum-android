@@ -7,6 +7,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 import com.infinitum.core.wallet.FakeWalletRepository
 import com.infinitum.core.wallet.WalletRepository
 
@@ -29,12 +31,20 @@ class FirmWalletContainer(context: Context) {
 
     val watchlist: TokenWatchlist = TokenWatchlist(listOf("ETH", "USDC", "SOL"))
 
+    /** Keeps the watchlist across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { WatchlistSnapshot.encode(watchlist) },
+        restore = { WatchlistSnapshot.restore(it, watchlist) },
+        reset = watchlist::reset,
+    ).apply { bind(auth.state, watchlist.revision) }
+
     /**
-     * Signs out and resets the watchlist: the container lives for the whole process, so the next
-     * person to sign in on this device would otherwise see the last person's tokens.
+     * Signs out and deletes the watchlist, saved and in memory, so the next person to sign in on
+     * this device does not see the last person's tokens.
      */
     fun signOut() {
-        watchlist.reset()
+        saved.forget()
         auth.signOut()
     }
 

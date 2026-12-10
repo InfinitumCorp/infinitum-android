@@ -7,6 +7,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 
 /** Hand-wired dependency graph for ARCHITECT. No DI framework, so the app stays small to audit. */
 class ArchitectContainer(context: Context) {
@@ -25,12 +27,20 @@ class ArchitectContainer(context: Context) {
 
     val board: ExecutionBoard = ExecutionBoard()
 
+    /** Keeps the board across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { BoardSnapshot.encode(board) },
+        restore = { BoardSnapshot.restore(it, board) },
+        reset = board::reset,
+    ).apply { bind(auth.state, board.projects, board.items, board.activity) }
+
     /**
-     * Signs out and resets the board. The container lives for the whole process, so without this
-     * the next person to sign in on this device would see the last person's moves and activity.
+     * Signs out and deletes the board, saved and in memory, so the next person to sign in on this
+     * device does not see the last person's moves and activity.
      */
     fun signOut() {
-        board.reset()
+        saved.forget()
         auth.signOut()
     }
 

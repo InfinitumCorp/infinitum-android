@@ -38,6 +38,7 @@ include(
     ":core:a11y",
     ":core:support",
     ":core:power",
+    ":core:persist",
     ":apps:metatron",
     ":apps:scalvs",
     ":apps:architect",

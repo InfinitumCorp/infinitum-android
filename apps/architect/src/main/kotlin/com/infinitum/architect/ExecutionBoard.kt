@@ -77,6 +77,14 @@ class ExecutionBoard(
         nextId = 1000
     }
 
+    /** Replaces the board with a saved copy. */
+    fun restore(projects: List<Project>, items: List<WorkItem>, activity: List<BoardActivity>) {
+        projectsState.value = projects
+        itemsState.value = items
+        activityState.value = activity.take(MAX_ACTIVITY)
+        nextId = 1000
+    }
+
     /** Moves an item to [target]. Returns [BoardResult.NoChange] when it is already there. */
     fun move(itemId: String, target: Stage): BoardResult {
         val item = find(itemId) ?: return BoardResult.Rejected("Unknown item")

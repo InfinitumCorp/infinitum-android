@@ -1,0 +1,57 @@
+package com.infinitum.architect
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Saved form of the execution board. Pure JSON, so it is testable on the JVM. */
+object BoardSnapshot {
+
+    private const val VERSION = 1
+
+    fun encode(board: ExecutionBoard): String = JSONObject()
+        .put("version", VERSION)
+        .put("projects", array(board.projects.value) { p ->
+            JSONObject().put("id", p.id).put("name", p.name).put("summary", p.summary)
+        })
+        .put("items", array(board.items.value) { item ->
+            JSONObject()
+                .put("id", item.id)
+                .put("projectId", item.projectId)
+                .put("title", item.title)
+                .put("stage", item.stage.name)
+                .put("blockedBy", JSONArray().also { a -> item.blockedBy.forEach { a.put(it) } })
+        })
+        .put("activity", array(board.activity.value) { line ->
+            JSONObject().put("at", line.timestampMillis).put("message", line.message)
+        })
+        .toString()
+
+    /** Throws, leaving the board untouched, when [data] is not a snapshot this build can read. */
+    fun restore(data: String, board: ExecutionBoard) {
+        val json = JSONObject(data)
+        require(json.getInt("version") == VERSION) { "unknown snapshot version" }
+        val projects = json.getJSONArray("projects").objects { o ->
+            Project(o.getString("id"), o.getString("name"), o.getString("summary"))
+        }
+        val items = json.getJSONArray("items").objects { o ->
+            val blockers = o.getJSONArray("blockedBy")
+            WorkItem(
+                id = o.getString("id"),
+                projectId = o.getString("projectId"),
+                title = o.getString("title"),
+                stage = Stage.valueOf(o.getString("stage")),
+                blockedBy = List(blockers.length()) { blockers.getString(it) }.toSet(),
+            )
+        }
+        val activity = json.getJSONArray("activity").objects { o ->
+            BoardActivity(o.getLong("at"), o.getString("message"))
+        }
+        board.restore(projects, items, activity)
+    }
+
+    private fun <T> array(values: List<T>, encode: (T) -> JSONObject): JSONArray =
+        JSONArray().also { a -> values.forEach { a.put(encode(it)) } }
+
+    private fun <T> JSONArray.objects(decode: (JSONObject) -> T): List<T> =
+        List(length()) { decode(getJSONObject(it)) }
+}

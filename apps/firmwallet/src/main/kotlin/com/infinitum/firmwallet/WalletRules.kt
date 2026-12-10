@@ -1,5 +1,9 @@
 package com.infinitum.firmwallet
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /** Result of a rule check. Failures carry a short reason for the UI. */
 sealed interface RuleResult<out T> {
     data class Ok<T>(val value: T) : RuleResult<T>
@@ -129,6 +133,10 @@ object WalletRules {
 class TokenWatchlist(private val initial: List<String> = emptyList()) {
 
     private val symbols = LinkedHashSet<String>()
+    private val revisionState = MutableStateFlow(0)
+
+    /** Ticks after every change to the list, so it can be saved. */
+    val revision: StateFlow<Int> = revisionState.asStateFlow()
 
     init {
         initial.forEach { add(it) }
@@ -150,15 +158,21 @@ class TokenWatchlist(private val initial: List<String> = emptyList()) {
         if (symbol in symbols) return RuleResult.Refused("$symbol is already on the watchlist.")
         if (symbols.size >= MAX_WATCHED) return RuleResult.Refused("Watchlist is full ($MAX_WATCHED tokens).")
         symbols.add(symbol)
+        revisionState.value++
         return RuleResult.Ok(symbol)
     }
 
-    fun remove(raw: String): Boolean = symbols.remove(raw.trim().uppercase())
+    fun remove(raw: String): Boolean =
+        symbols.remove(raw.trim().uppercase()).also { removed -> if (removed) revisionState.value++ }
 
     /** Back to the starting symbols. Called on sign-out so the next person does not see this list. */
-    fun reset() {
+    fun reset() = restore(initial)
+
+    /** Replaces the list with a saved one. Each symbol goes through the same checks as [add]. */
+    fun restore(saved: List<String>) {
         symbols.clear()
-        initial.forEach { add(it) }
+        revisionState.value++
+        saved.forEach { add(it) }
     }
 
     companion object {

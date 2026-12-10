@@ -7,6 +7,11 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Hand-wired dependency graph for Fabric. Demo conversations only; no transport yet. */
 class FabricContainer(context: Context) {
@@ -25,12 +30,20 @@ class FabricContainer(context: Context) {
 
     val conversations: FabricRepository = FakeFabricRepository()
 
+    /** Keeps conversations across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { FabricSnapshot.encode(conversations.conversations()) },
+        restore = { conversations.restore(FabricSnapshot.decode(it)) },
+        reset = conversations::reset,
+    ).apply { bind(auth.state, conversations.revision) }
+
     /**
-     * Signs out and drops every message sent this session. The container lives for the whole
-     * process, so without this the next person to sign in on this device would read them.
+     * Signs out and deletes every sent message, saved and in memory, so the next person to sign in
+     * on this device cannot read them.
      */
     fun signOut() {
-        conversations.reset()
+        saved.forget()
         auth.signOut()
     }
 
@@ -52,22 +65,34 @@ class FabricContainer(context: Context) {
     }
 }
 
-/** Messaging source. The demo implementation keeps everything in memory. */
+/** Messaging source. The demo implementation has no transport; everything stays on the device. */
 interface FabricRepository {
     fun conversations(): List<Conversation>
     fun send(conversationId: String, draft: String, nowMillis: Long): Conversation?
 
     /** Back to the starting conversations. Called on sign-out. */
     fun reset()
+
+    /** Replaces every conversation with a saved copy. */
+    fun restore(saved: List<Conversation>)
+
+    /** Ticks after every change, so the conversations can be saved. */
+    val revision: StateFlow<Int>
 }
 
 class FakeFabricRepository : FabricRepository {
 
     private val store: MutableList<Conversation> = demoConversations()
 
-    override fun reset() {
+    private val revisionState = MutableStateFlow(0)
+    override val revision: StateFlow<Int> = revisionState.asStateFlow()
+
+    override fun reset() = restore(demoConversations())
+
+    override fun restore(saved: List<Conversation>) {
         store.clear()
-        store.addAll(demoConversations())
+        store.addAll(saved)
+        revisionState.value++
     }
 
     private fun demoConversations(): MutableList<Conversation> = mutableListOf(
@@ -101,6 +126,7 @@ class FakeFabricRepository : FabricRepository {
         if (index < 0) return null
         val updated = store[index].withOutgoing(draft, nowMillis) ?: return null
         store[index] = updated
+        revisionState.value++
         return updated
     }
 }
