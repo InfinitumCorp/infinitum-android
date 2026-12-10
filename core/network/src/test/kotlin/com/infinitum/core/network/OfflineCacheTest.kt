@@ -162,6 +162,21 @@ class OfflineCacheTest {
     }
 
     @Test
+    fun hugeFreshAndStaleWindowsDoNotOverflowIntoExpiry() {
+        val clock = FakeClock()
+        val c = OfflineCache<String, String>(
+            freshMillis = Long.MAX_VALUE / 2 + 1,
+            staleMillis = Long.MAX_VALUE / 2 + 1,
+            clock = clock::read,
+        )
+        c.put("a", "one")
+        clock.now += Long.MAX_VALUE / 2 + 10 // past the fresh window, well inside the stale one
+
+        assertEquals(0, c.evictExpired())
+        assertEquals(OfflineCache.Lookup.Stale("one"), c.lookup("a"))
+    }
+
+    @Test
     fun defaultClockReadsWallTimeWithoutError() {
         val c = OfflineCache<String, String>(freshMillis = 60_000L)
         c.put("a", "one")
