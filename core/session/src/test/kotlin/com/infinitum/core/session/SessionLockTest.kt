@@ -38,6 +38,26 @@ class SessionLockTest {
     }
 
     @Test
+    fun idleExpiryIsNotWipedByAShortBackgroundTrip() {
+        val lock = SessionLock(config)
+        lock.start(0)
+        // Idle past the limit with nobody polling isLocked, then Home and back within the background limit.
+        lock.onBackground(2_000)
+        lock.onForeground(2_100)
+        assertTrue(lock.isLocked(2_100))
+        assertEquals(SessionLock.Reason.IDLE, lock.lockReason())
+    }
+
+    @Test
+    fun staleTapAfterIdleLimitDoesNotRefreshTheClock() {
+        val lock = SessionLock(config)
+        lock.start(0)
+        lock.onUserActivity(1_500)
+        assertTrue(lock.isLocked(1_501))
+        assertEquals(SessionLock.Reason.IDLE, lock.lockReason())
+    }
+
+    @Test
     fun lockStaysUntilUnlockEvenIfActivityArrives() {
         val lock = SessionLock(config)
         lock.start(0)
@@ -113,6 +133,16 @@ class SessionLockTest {
     }
 
     @Test
+    fun neverStartedStaysLockedAfterTapsAndBackgroundTrips() {
+        val lock = SessionLock(config)
+        lock.onUserActivity(1)
+        assertTrue(lock.isLocked(2))
+        lock.onBackground(3)
+        lock.onForeground(4)
+        assertTrue(lock.isLocked(5))
+    }
+
+    @Test
     fun backgroundCallsWhileLockedAreIgnored() {
         val lock = SessionLock(config)
         lock.start(0)
@@ -158,5 +188,15 @@ class SessionLockTest {
         assertThrows(IllegalArgumentException::class.java) {
             SessionLock.Config(backgroundLockMillis = -1)
         }
+    }
+
+    @Test
+    fun coldStartAfterLongBackgroundIsExpired() {
+        val limit = SessionLock.DEFAULT_BACKGROUND_LOCK_MILLIS
+        assertFalse(SessionLock.expiredSinceBackground(null, 10_000L))
+        assertFalse(SessionLock.expiredSinceBackground(10_000L, 10_000L + limit - 1))
+        assertTrue(SessionLock.expiredSinceBackground(10_000L, 10_000L + limit))
+        // Clock moved back: fail closed, like the live lock.
+        assertTrue(SessionLock.expiredSinceBackground(10_000L, 9_999L))
     }
 }

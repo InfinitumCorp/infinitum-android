@@ -62,8 +62,10 @@ class MailLibrary(
         val subject = rawSubject.trim()
         val body = rawBody.trim()
         return when {
-            !EMAIL.matches(to) -> MailResult.Rejected("Enter a valid recipient address.")
+            !isValidRecipient(to) -> MailResult.Rejected("Enter a valid recipient address.")
             subject.isEmpty() -> MailResult.Rejected("Subject cannot be empty.")
+            // A line break in a subject is a header-injection vector once a real transport sends it.
+            subject.any { it.isISOControl() } -> MailResult.Rejected("Subject cannot contain line breaks.")
             subject.length > MAX_SUBJECT_LENGTH -> MailResult.Rejected("Subject is longer than $MAX_SUBJECT_LENGTH characters.")
             body.isEmpty() -> MailResult.Rejected("Message cannot be empty.")
             body.length > MAX_BODY_LENGTH -> MailResult.Rejected("Message is longer than $MAX_BODY_LENGTH characters.")
@@ -79,7 +81,15 @@ class MailLibrary(
     companion object {
         const val MAX_SUBJECT_LENGTH = 200
         const val MAX_BODY_LENGTH = 10_000
-        private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+        /** RFC 5321 path limit. */
+        const val MAX_RECIPIENT_LENGTH = 254
+
+        // Domain labels must be non-empty, so "a@b..c", "a@.b.c" and "a@b.c." are refused.
+        private val EMAIL = Regex("^[^@\\s]+@(?:[^@\\s.]+\\.)+[^@\\s.]+$")
+
+        /** Control characters (NUL, ESC, ...) would reach the To header of a real transport. */
+        fun isValidRecipient(to: String): Boolean =
+            to.length <= MAX_RECIPIENT_LENGTH && to.none { it.isISOControl() } && EMAIL.matches(to)
     }
 }
 

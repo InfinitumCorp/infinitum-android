@@ -40,6 +40,8 @@ data class ActivityEntry(
  * - An agent that needs approval cannot be paused or resumed until every request for it is decided.
  * - Approving the last open request resumes the agent. Denying it pauses the agent, so the
  *   refused action never runs on its own.
+ * - An agent the operator had paused before it asked for approval goes back to paused after the
+ *   last request is decided, so an approval never overrides a deliberate pause.
  */
 class AgentFleet(
     initialAgents: List<Agent> = DemoWorkforce.agents,
@@ -49,6 +51,9 @@ class AgentFleet(
     private val agentsState = MutableStateFlow(initialAgents)
     private val approvalsState = MutableStateFlow(initialApprovals)
     private val activityState = MutableStateFlow<List<ActivityEntry>>(emptyList())
+
+    /** Agents that were PAUSED when their current round of approval requests began. */
+    private val pausedBeforeApproval = mutableSetOf<String>()
 
     val agents: StateFlow<List<Agent>> = agentsState.asStateFlow()
     val approvals: StateFlow<List<ApprovalRequest>> = approvalsState.asStateFlow()
@@ -75,7 +80,8 @@ class AgentFleet(
 
         val stillWaiting = approvalsState.value.any { it.agentId == request.agentId }
         if (!stillWaiting) {
-            val next = if (decision == ApprovalDecision.APPROVED) AgentStatus.RUNNING else AgentStatus.PAUSED
+            val wasPaused = pausedBeforeApproval.remove(request.agentId)
+            val next = if (decision == ApprovalDecision.APPROVED && !wasPaused) AgentStatus.RUNNING else AgentStatus.PAUSED
             updateAgent(request.agentId) { it.copy(status = next) }
         }
         val verb = if (decision == ApprovalDecision.APPROVED) "Approved" else "Denied"
@@ -88,6 +94,7 @@ class AgentFleet(
         val agent = agentsState.value.firstOrNull { it.id == request.agentId } ?: return false
         if (approvalsState.value.any { it.id == request.id }) return false
         approvalsState.value = approvalsState.value + request
+        if (agent.status == AgentStatus.PAUSED) pausedBeforeApproval += agent.id
         if (agent.status != AgentStatus.NEEDS_APPROVAL) {
             updateAgent(request.agentId) { it.copy(status = AgentStatus.NEEDS_APPROVAL) }
         }

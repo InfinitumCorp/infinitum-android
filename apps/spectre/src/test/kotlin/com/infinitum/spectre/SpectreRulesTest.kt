@@ -44,6 +44,11 @@ class SpectreRulesTest {
         assertTrue(SpectreRules.isPlausibleEmail("a@b.co"))
         assertFalse(SpectreRules.isPlausibleEmail("no-at-sign"))
         assertFalse(SpectreRules.isPlausibleEmail("a b@c.com"))
+        assertTrue(SpectreRules.isPlausibleEmail("first.last@mail.example.co.uk"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b..c"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@.b.c"))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b.c."))
+        assertFalse(SpectreRules.isPlausibleEmail("a@b.c\u0000x"))
     }
 
     @Test
@@ -175,5 +180,16 @@ class SpectreRulesTest {
         )
         assertEquals(2, SpectreRules.openLeadCount(leads))
         assertEquals(0, SpectreRules.openLeadCount(emptyList()))
+    }
+
+    @Test
+    fun misplacedCommasAreRefusedNotGuessed() {
+        assertNull(SpectreRules.parseValueCents("1,20"))
+        assertNull(SpectreRules.parseValueCents("1,2,3,4"))
+        assertNull(SpectreRules.parseValueCents(",,5"))
+        assertNull(SpectreRules.parseValueCents("12,34,5.00"))
+        assertNull(SpectreRules.parseValueCents("1,200."))
+        assertEquals(123_456_700L, SpectreRules.parseValueCents("1,234,567"))
+        assertEquals(99_900L, SpectreRules.parseValueCents(" 999 "))
     }
 }

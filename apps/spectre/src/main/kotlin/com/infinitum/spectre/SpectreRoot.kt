@@ -41,11 +41,14 @@ fun SpectreRoot(container: SpectreContainer) {
     val authState by container.auth.state.collectAsState()
     val signedIn = authState is AuthState.SignedIn
     val backStack by navController.currentBackStackEntryAsState()
-    val current = backStack?.destination?.route ?: SpectreRoute.SignIn.path
+    // Null until the NavHost has its first destination (cold start, rotation). The page view waits
+    // for it, so a signed-in person does not send a spurious "signin" page view on every start.
+    val route = backStack?.destination?.route
+    val current = route ?: SpectreRoute.SignIn.path
 
     // Page views only, per Infinitum analytics rules.
-    LaunchedEffect(current) {
-        container.analytics.pageView(current)
+    LaunchedEffect(route) {
+        route?.let { container.analytics.pageView(it) }
     }
 
     LaunchedEffect(signedIn) {

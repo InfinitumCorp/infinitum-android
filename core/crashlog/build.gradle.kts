@@ -22,5 +22,6 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:redact"))
     testImplementation(libs.junit)
 }

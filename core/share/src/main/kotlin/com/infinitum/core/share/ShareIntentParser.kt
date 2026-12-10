@@ -79,16 +79,23 @@ object ShareIntentParser {
         )
     }
 
-    /** Removes control characters except newline and tab, trims, and caps the length. */
+    /**
+     * Removes control characters except newline and tab, and bidi override/isolate characters
+     * (U+202A..U+202E, U+2066..U+2069) that can make shared text or a link read backwards; trims,
+     * and caps the length. Zero-width joiners stay, because emoji sequences need them.
+     */
     fun sanitizeText(raw: String?): String {
         if (raw.isNullOrEmpty()) return ""
         val cleaned = buildString(raw.length) {
             for (ch in raw) {
-                val keep = ch == '\n' || ch == '\t' || !ch.isISOControl()
+                val keep = ch == '\n' || ch == '\t' || (!ch.isISOControl() && !isBidiControl(ch))
                 if (keep) append(ch)
             }
         }.trim()
-        return if (cleaned.length <= MAX_TEXT_CHARS) cleaned else cleaned.substring(0, MAX_TEXT_CHARS).trimEnd()
+        if (cleaned.length <= MAX_TEXT_CHARS) return cleaned
+        // Do not cut an emoji or other supplementary character in half (a lone surrogate is invalid UTF-16).
+        val end = if (cleaned[MAX_TEXT_CHARS - 1].isHighSurrogate()) MAX_TEXT_CHARS - 1 else MAX_TEXT_CHARS
+        return cleaned.substring(0, end).trimEnd()
     }
 
     /**
@@ -114,10 +121,45 @@ object ShareIntentParser {
         }
         val rest = url.substring(schemeEnd)
         val host = rest.substringBefore('/').substringBefore('?').substringBefore('#')
-        if (host.isEmpty() || host.startsWith('.') || host.endsWith('.')) return false
-        if (url.any { it.isWhitespace() || it.isISOControl() }) return false
-        return host.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == ':' || it == '[' || it == ']' || it == '_' }
+        if (url.any { it.isWhitespace() || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return false
+        return isValidAuthority(host)
     }
+
+    /** host, host:port, [ipv6] or [ipv6]:port; port 1..65535; no empty labels. */
+    private fun isValidAuthority(authority: String): Boolean {
+        if (authority.isEmpty()) return false
+        val hostPart: String
+        val portPart: String?
+        if (authority.startsWith('[')) {
+            val close = authority.indexOf(']')
+            if (close < 2) return false
+            hostPart = authority.substring(1, close)
+            val after = authority.substring(close + 1)
+            portPart = when {
+                after.isEmpty() -> null
+                after.startsWith(':') -> after.substring(1)
+                else -> return false
+            }
+            if (!hostPart.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }) return false
+            if (!hostPart.contains(':')) return false
+        } else {
+            val colon = authority.indexOf(':')
+            hostPart = if (colon >= 0) authority.substring(0, colon) else authority
+            portPart = if (colon >= 0) authority.substring(colon + 1) else null
+            if (hostPart.isEmpty() || hostPart.startsWith('.') || hostPart.endsWith('.')) return false
+            if (hostPart.contains("..")) return false
+            if (!hostPart.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }) return false
+            if (hostPart.split('.').any { it.startsWith('-') || it.endsWith('-') }) return false
+        }
+        if (portPart != null) {
+            if (portPart.isEmpty() || portPart.length > 5 || !portPart.all { it in '0'..'9' }) return false
+            val port = portPart.toInt()
+            if (port !in 1..65535) return false
+        }
+        return true
+    }
+
+    private fun isBidiControl(ch: Char): Boolean = ch in '‪'..'‮' || ch in '⁦'..'⁩'
 
     private fun isImage(mimeType: String?): Boolean =
         mimeType != null && mimeType.lowercase().startsWith("image/")

@@ -26,6 +26,19 @@ class ThroneContainer(context: Context) {
     val settings: ThroneSettingsStore = ThroneSettingsStore(context)
 
     companion object {
+        @Volatile
+        private var instance: ThroneContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): ThroneContainer =
+            instance ?: synchronized(this) {
+                instance ?: ThroneContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.throne://callback"
     }
 }

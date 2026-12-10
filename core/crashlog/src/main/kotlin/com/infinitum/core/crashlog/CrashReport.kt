@@ -1,5 +1,8 @@
 package com.infinitum.core.crashlog
 
+import com.infinitum.core.redact.PiiRedactor
+import com.infinitum.core.redact.SecretRedactor
+
 /**
  * One uncaught-exception record, already redacted and size-capped.
  *
@@ -31,10 +34,8 @@ data class CrashReport(
         const val MAX_FRAMES = 64
         const val MAX_CAUSES = 3
         const val TRUNCATION_MARK = "...[truncated]"
-
-        private val SECRET_PARAM = Regex(
-            "(?i)(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code)=([^&\\s,;]+)",
-        )
+        private const val MAX_SCAN_CHARS = 8_192
+        private val LINE_BREAKS = Regex("\r\n|[\r\n\u0085\u2028\u2029]")
 
         /** Builds a report from a throwable. Never throws for well-formed input. */
         fun from(timestampMillis: Long, threadName: String, throwable: Throwable): CrashReport {
@@ -44,7 +45,7 @@ data class CrashReport(
                 .toList()
             return CrashReport(
                 timestampMillis = timestampMillis,
-                threadName = threadName.take(MAX_MESSAGE_CHARS),
+                threadName = sanitizeMessage(threadName) ?: "",
                 exceptionClass = throwable.javaClass.name,
                 message = throwable.message?.let(::sanitizeMessage),
                 stackFrames = throwable.stackTrace.take(MAX_FRAMES).map { it.toString() },
@@ -52,10 +53,18 @@ data class CrashReport(
             )
         }
 
-        /** Redacts secret-looking query/form parameters, then caps the length. */
+        /**
+         * Redacts credentials ([SecretRedactor]) and personal data ([PiiRedactor]: e-mail, phone,
+         * IP, card), puts the text on one line (so a message cannot forge report lines), then caps
+         * the length.
+         */
         internal fun sanitizeMessage(raw: String?): String? {
             if (raw == null) return null
-            val redacted = SECRET_PARAM.replace(raw) { match -> "${match.groupValues[1]}=[redacted]" }
+            // Bound the regex work; the cap below cuts far shorter anyway.
+            val bounded = raw.take(MAX_SCAN_CHARS)
+            val secretsGone = SecretRedactor.redact(bounded)
+            val redacted = PiiRedactor.redact(secretsGone).text
+                .replace(LINE_BREAKS, " ")
             return if (redacted.length <= MAX_MESSAGE_CHARS) {
                 redacted
             } else {

@@ -91,7 +91,10 @@ object UpdatePolicy {
     /**
      * Whether to show a prompt now. Mandatory updates always show. An optional update stays
      * hidden for [snoozeMillis] after the person dismissed it. A clock that went backwards
-     * (now before the dismissal) counts as still snoozed, so a clock change cannot spam prompts.
+     * (now before the dismissal) counts as still snoozed, so a clock change cannot spam prompts,
+     * but only by up to one snooze period: a dismissal stamped further in the future (a clock
+     * that was wrong when it was saved, or damaged storage) is ignored so it cannot hide the
+     * update for good. Extreme values never overflow.
      */
     fun shouldPrompt(
         decision: UpdateDecision,
@@ -105,10 +108,17 @@ object UpdatePolicy {
             UpdateKind.MANDATORY -> true
             UpdateKind.OPTIONAL -> {
                 val dismissedAt = lastDismissedAtMillis ?: return true
-                if (nowMillis < dismissedAt) return false
-                nowMillis - dismissedAt >= snoozeMillis
+                if (nowMillis < dismissedAt) return distance(dismissedAt, nowMillis) >= snoozeMillis
+                distance(nowMillis, dismissedAt) >= snoozeMillis
             }
         }
+    }
+
+    /** [later] - [earlier] for later >= earlier, saturating at Long.MAX_VALUE instead of wrapping. */
+    private fun distance(later: Long, earlier: Long): Long = try {
+        Math.subtractExact(later, earlier)
+    } catch (_: ArithmeticException) {
+        Long.MAX_VALUE
     }
 
     const val DEFAULT_SNOOZE_MILLIS: Long = 24L * 60 * 60 * 1000

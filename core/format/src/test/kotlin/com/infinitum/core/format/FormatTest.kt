@@ -113,4 +113,13 @@ class StorageQuotaTest {
         assertThrows(IllegalArgumentException::class.java) { StorageQuota.level(-1, 10) }
         assertThrows(IllegalArgumentException::class.java) { StorageQuota.percentUsed(1, -10) }
     }
+
+    @Test
+    fun quotaPercentDoesNotOverflowForHugeSizes() {
+        val total = Long.MAX_VALUE
+        val used = Long.MAX_VALUE / 10 * 9 // 90 percent, far past Long.MAX_VALUE / 100
+        assertEquals(StorageQuota.Level.NEAR_FULL, StorageQuota.level(used, total))
+        assertEquals(90, StorageQuota.percentUsed(used, total))
+        assertEquals(StorageQuota.Level.OK, StorageQuota.level(Long.MAX_VALUE / 2, total))
+    }
 }

@@ -46,12 +46,20 @@ class SessionLock(private val config: Config = Config()) {
     /** Records user interaction in the foreground. Ignored while locked or in the background. */
     fun onUserActivity(now: Long) {
         if (lockedReason != Reason.NONE || inBackground) return
+        // Never started (no Cumulus ID sign-in yet): a tap must not open the session.
+        if (lastActivityAt == null) return
+        // A tap after the idle limit must not refresh a clock that has already run out.
+        if (recordIdleExpiry(now)) return
         lastActivityAt = now
     }
 
     /** App moved to the background at [now]. */
     fun onBackground(now: Long) {
         if (inBackground || lockedReason != Reason.NONE) return
+        // Never started: a background/foreground round trip must not open the session either.
+        if (lastActivityAt == null) return
+        // Idle in the foreground past the limit, then a short trip to the background: still IDLE.
+        if (recordIdleExpiry(now)) return
         inBackground = true
         backgroundedAt = now
     }
@@ -96,12 +104,32 @@ class SessionLock(private val config: Config = Config()) {
     /** Clears the lock after a fresh Cumulus ID sign-in at [now]. */
     fun unlock(now: Long) = start(now)
 
+    /** Records an IDLE lock when a started, foreground session is past the idle limit at [now]. */
+    private fun recordIdleExpiry(now: Long): Boolean {
+        val last = lastActivityAt ?: return false
+        if (!elapsedOrExpired(last, now, config.idleLockMillis)) return false
+        lockedReason = Reason.IDLE
+        return true
+    }
+
     private fun elapsedOrExpired(from: Long, now: Long, limit: Long): Boolean {
         if (now < from) return true
         return now - from >= limit
     }
 
     companion object {
+        /**
+         * Cold-start check for a session whose in-memory lock was lost (the app was swiped away or
+         * the process was killed while in the background). [backgroundedAt] is the persisted time
+         * the app last went to the background, or null when none was recorded. Uses the same
+         * fail-closed clock rule as the live lock: a clock that went backwards counts as expired.
+         */
+        fun expiredSinceBackground(backgroundedAt: Long?, now: Long, config: Config = Config()): Boolean {
+            if (backgroundedAt == null) return false
+            if (now < backgroundedAt) return true
+            return now - backgroundedAt >= config.backgroundLockMillis
+        }
+
         const val DEFAULT_IDLE_LOCK_MILLIS: Long = 5L * 60 * 1000
         const val DEFAULT_BACKGROUND_LOCK_MILLIS: Long = 60L * 1000
     }

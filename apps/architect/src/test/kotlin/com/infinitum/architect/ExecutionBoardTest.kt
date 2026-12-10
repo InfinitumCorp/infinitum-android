@@ -89,6 +89,44 @@ class ExecutionBoardTest {
         assertEquals(BoardResult.NoChange, b.block("a", "c"))
     }
 
+    /** A board whose items (x, y, z) start with no blockers, for clear-cut cycle tests. */
+    private fun freshBoard(): ExecutionBoard = ExecutionBoard(
+        projects = listOf(Project("p", "Project", "summary")),
+        items = listOf(
+            WorkItem("x", "p", "X", Stage.BACKLOG),
+            WorkItem("y", "p", "Y", Stage.BACKLOG),
+            WorkItem("z", "p", "Z", Stage.BACKLOG),
+        ),
+    ) { 1_000L }
+
+    @Test
+    fun blockRejectsDirectWaitingCycle() {
+        val b = freshBoard()
+        assertEquals(BoardResult.Ok, b.block("y", "x")) // y waits on x
+        // Making x wait on y would close the loop x -> y -> x; refuse it.
+        assertTrue(b.block("x", "y") is BoardResult.Rejected)
+        assertEquals(setOf("x"), b.items.value.first { it.id == "y" }.blockedBy)
+    }
+
+    @Test
+    fun blockRejectsTransitiveWaitingCycle() {
+        val b = freshBoard()
+        // Build the chain y waits on x, and x waits on z: y -> x -> z.
+        assertEquals(BoardResult.Ok, b.block("x", "z"))
+        assertEquals(BoardResult.Ok, b.block("y", "x"))
+        // Making z wait on y would close the loop z -> y -> x -> z; refuse it.
+        assertTrue(b.block("z", "y") is BoardResult.Rejected)
+    }
+
+    @Test
+    fun unrelatedBlocksStillAllowedAfterCycleRefusal() {
+        val b = freshBoard()
+        assertEquals(BoardResult.Ok, b.block("y", "x")) // y waits on x
+        assertTrue(b.block("x", "y") is BoardResult.Rejected) // cycle refused
+        assertEquals(BoardResult.Ok, b.block("z", "x")) // unrelated edge still allowed
+        assertEquals(setOf("x"), b.items.value.first { it.id == "z" }.blockedBy)
+    }
+
     @Test
     fun unblockRemovesWait() {
         val b = board()
@@ -167,5 +205,13 @@ class ExecutionBoardTest {
         assertEquals(BoardResult.Ok, b.unblock("b", "a"))
         assertEquals(BoardResult.Ok, b.removeItem("a"))
         assertEquals(2, b.items.value.size)
+    }
+
+    @Test
+    fun doneItemCannotBeMadeToWaitOnAnOpenItem() {
+        val b = board()
+        assertTrue(b.block("c", "a") is BoardResult.Rejected)
+        assertEquals(Stage.DONE, b.stageOf("c"))
+        assertTrue(b.items.value.first { it.id == "c" }.blockedBy.isEmpty())
     }
 }

@@ -1,5 +1,10 @@
 package com.infinitum.metatron
 
+import com.infinitum.core.ai.AiClient
+import com.infinitum.core.ai.AiReply
+import com.infinitum.core.ai.ChatMessage
+import com.infinitum.core.ai.replyOrNull
+
 /** A command the user runs from the Metatron dashboard. Demo data only in this build. */
 data class MetatronCommand(
     val id: String,
@@ -48,4 +53,11 @@ object MetatronRules {
             words.all { text.contains(it) }
         }
     }
+
+    /**
+     * Asks [assistant] for a reply. Any failure (network, parsing, a provider error) returns null
+     * instead of crashing the app; cancellation (the screen closed) is passed on as usual.
+     */
+    suspend fun safeReply(assistant: AiClient, history: List<ChatMessage>): AiReply? =
+        assistant.replyOrNull(history)
 }

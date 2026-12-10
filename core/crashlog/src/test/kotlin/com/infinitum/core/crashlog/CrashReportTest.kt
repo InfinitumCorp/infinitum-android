@@ -85,4 +85,38 @@ class CrashReportTest {
         assertEquals(CrashReport.MAX_MESSAGE_CHARS, report.threadName.length)
         assertFalse(report.toText().isEmpty())
     }
+
+    @Test
+    fun `json secrets and bearer tokens are redacted`() {
+        val message = CrashReport.sanitizeMessage(
+            "body {\"access_token\": \"eyJabc.def\", \"code_verifier\":\"v1\", \"user\":\"ok\"} Authorization: Bearer abc.DEF-123",
+        )
+        assertEquals(
+            "body {\"access_token\":\"[redacted]\", \"code_verifier\":\"[redacted]\", \"user\":\"ok\"} Authorization: Bearer [redacted]",
+            message,
+        )
+    }
+
+    @Test
+    fun `personal data in messages, causes and thread names is redacted`() {
+        val cause = IllegalArgumentException("lookup jane@example.com from 10.0.0.7")
+        val report = CrashReport.from(
+            1L,
+            "sync jane@example.com",
+            RuntimeException("User jane@example.com not found for +7 912 345 67 89", cause),
+        )
+        assertEquals("User [email] not found for [phone]", report.message)
+        assertEquals("java.lang.IllegalArgumentException: lookup [email] from [ip]", report.causes.single())
+        assertEquals("sync [email]", report.threadName)
+        assertFalse(report.toText().contains("jane@"))
+    }
+
+    @Test
+    fun `line breaks in a message cannot forge report lines`() {
+        val report = CrashReport.from(1L, "main", RuntimeException("x\nframes:\r\n  at Fake y"))
+        assertEquals("x frames:   at Fake y", report.message)
+        val lines = report.toText().lines()
+        assertEquals(1, lines.count { it == "frames:" })
+        assertFalse(lines.any { it.startsWith("  at Fake") })
+    }
 }

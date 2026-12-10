@@ -148,4 +148,39 @@ class ShareIntentParserTest {
         assertEquals(ShareKind.TEXT, result.kind)
         assertTrue(result.link == null)
     }
+
+    @Test
+    fun capNeverSplitsASurrogatePair() {
+        val raw = "a".repeat(ShareIntentParser.MAX_TEXT_CHARS - 1) + "😀" + "tail"
+        val text = ShareIntentParser.sanitizeText(raw)
+        assertEquals(ShareIntentParser.MAX_TEXT_CHARS - 1, text.length)
+        assertFalse(text.last().isHighSurrogate())
+    }
+
+    @Test
+    fun malformedHostOrPortIsRejected() {
+        for (bad in listOf(
+            "http://:80/x", "https://:", "http://host:abc", "http://host:99999999", "http://host:0",
+            "http://a..b", "http://[", "http://-", "http://-a.com", "http://a-.com/x", "http://[]:80",
+            "http://[zz::1]/", "http://example.com:/x", "https://user@example.com/",
+        )) {
+            assertFalse(bad, ShareIntentParser.isSafeHttpUrl(bad))
+        }
+        for (good in listOf(
+            "https://example.com", "https://example.com:8443/x", "http://[::1]:8080/", "http://[2001:db8::1]",
+            "https://sub-domain.example.co.uk/path?q=1#f", "http://localhost:65535",
+        )) {
+            assertTrue(good, ShareIntentParser.isSafeHttpUrl(good))
+        }
+    }
+
+    @Test
+    fun bidiControlsAreStrippedAndNeverInALink() {
+        assertEquals("abc", ShareIntentParser.sanitizeText("a‮b⁦c⁩"))
+        assertFalse(ShareIntentParser.isSafeHttpUrl("https://example.com/‮gpj.exe"))
+        assertFalse(ShareIntentParser.isSafeHttpUrl("https://exa​mple.com/"))
+        // A zero-width joiner inside an emoji sequence is kept in plain text.
+        val family = "👨‍👩"
+        assertEquals(family, ShareIntentParser.sanitizeText(family))
+    }
 }

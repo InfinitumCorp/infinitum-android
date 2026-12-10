@@ -7,10 +7,16 @@ class ThroneSettingsStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("throne_settings", Context.MODE_PRIVATE)
 
-    fun load(): ThroneSettings = ThroneSettings(
-        hiddenTileIds = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet(),
-        vpnPreferred = prefs.getBoolean(KEY_VPN, false),
-    )
+    // A value of the wrong type under either key (older build, damaged file) throws
+    // ClassCastException during composition; fall back to defaults instead of crashing every launch.
+    fun load(): ThroneSettings = try {
+        ThroneSettings(
+            hiddenTileIds = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet(),
+            vpnPreferred = prefs.getBoolean(KEY_VPN, false),
+        )
+    } catch (_: ClassCastException) {
+        ThroneSettings(hiddenTileIds = emptySet(), vpnPreferred = false)
+    }
 
     fun save(settings: ThroneSettings) {
         prefs.edit()

@@ -27,6 +27,17 @@ class DriveSizeFormatTest {
     @Test
     fun valueThatWouldRoundToThousandRollsOverToNextUnit() {
         assertEquals("1 MB", DriveSizeFormat.format(999_999L))
+        assertEquals("1 MB", DriveSizeFormat.format(999_600L))
+        assertEquals("1 MB", DriveSizeFormat.format(999_500L))
+        assertEquals("999 KB", DriveSizeFormat.format(999_499L))
+        assertEquals("1 GB", DriveSizeFormat.format(999_700_000L))
+    }
+
+    @Test
+    fun usagePercentDoesNotOverflowForHugeSizes() {
+        assertEquals(100, DriveSizeFormat.usagePercent(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertEquals(50, DriveSizeFormat.usagePercent(Long.MAX_VALUE / 2, Long.MAX_VALUE))
+        assertEquals(100, DriveSizeFormat.usagePercent(Long.MAX_VALUE, 1_000L))
     }
 
     @Test

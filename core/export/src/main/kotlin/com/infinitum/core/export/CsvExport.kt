@@ -8,7 +8,7 @@ package com.infinitum.core.export
  * - Follows RFC 4180: CRLF line endings, fields containing a comma, double quote, CR or LF are
  *   wrapped in double quotes, and embedded quotes are doubled.
  * - Formula-injection guard: a cell whose first character is `=`, `+`, `-`, `@`, TAB or CR is
- *   prefixed with a single quote so spreadsheet apps show it as text, not as a formula.
+ *   prefixed with a single quote (full-width `＝ ＋ － ＠` too) so spreadsheet apps show it as text, not as a formula.
  *   Negative numbers written by [Cell.Number] are not prefixed, because they are numbers, not text.
  * - Control characters other than TAB, CR and LF are removed from text cells.
  * - Oversized inputs are refused, never silently truncated: a cell over [MAX_CELL_CHARS] or a table
@@ -64,19 +64,28 @@ object CsvExport {
         for (ch in raw) {
             val code = ch.code
             val isControl = code < 0x20 && ch != '\t' && ch != '\r' && ch != '\n'
-            if (!isControl && code != 0x7F) sb.append(ch)
+            // C1 controls (NEL and friends) are never real text either.
+            if (!isControl && code != 0x7F && code !in 0x80..0x9F) sb.append(ch)
         }
         return sb.toString()
     }
 
     /** Prefixes a single quote when the first character could start a spreadsheet formula. */
     internal fun guard(value: String): String {
-        if (value.isEmpty()) return value
-        return when (value[0]) {
+        // A leading zero-width, bidi or line-separator character can be ignored by the spreadsheet,
+        // so the formula check looks at the first visible character. The text itself is kept.
+        val first = value.firstOrNull { !isInvisibleFormat(it.code) } ?: return value
+        return when (first) {
             '=', '+', '-', '@', '\t', '\r' -> "'$value"
+            // Full-width forms: some spreadsheet locales normalise these to the ASCII formula starters.
+            '＝', '＋', '－', '＠' -> "'$value"
             else -> value
         }
     }
+
+    private fun isInvisibleFormat(code: Int): Boolean =
+        code in 0x200B..0x200F || code == 0x2028 || code == 0x2029 ||
+            code in 0x202A..0x202E || code in 0x2060..0x2064 || code == 0xFEFF
 
     /** Wraps the value in quotes when it contains a special character, doubling embedded quotes. */
     internal fun quote(value: String): String {

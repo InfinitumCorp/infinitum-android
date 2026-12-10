@@ -75,6 +75,13 @@ class ThroneAuthWiringTest {
     }
 
     @Test
+    fun buildConfigUsesThronesOwnClientIdNotNodes() {
+        // Regression: the build once shipped Node's `node-android` client id by copy-paste,
+        // so Throne's redirect was matched against another app's OAuth registration.
+        assertEquals("throne-android", BuildConfig.CUMULUS_CLIENT_ID)
+    }
+
+    @Test
     fun beginSignInUsesThisAppRedirect() {
         val url = authWith(MemoryStore()).beginSignIn(createAccount = true)
         assertTrue(url.startsWith("https://id.cumuluscloud.app/oauth/authorize?"))

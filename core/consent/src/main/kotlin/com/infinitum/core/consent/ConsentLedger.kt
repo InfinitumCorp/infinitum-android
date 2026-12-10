@@ -11,7 +11,9 @@ package com.infinitum.core.consent
  * - A scope that was never granted is WITHDRAWN. Consent is never assumed.
  * - A grant counts only while it is the latest event for its scope AND it was given under the
  *   policy version the caller asks about. A new policy version therefore needs fresh consent.
- * - Events for one scope must not go back in time. An out-of-order event is refused.
+ * - Events for one scope must not go back in time. An out-of-order grant is refused. An
+ *   out-of-order withdrawal (the device clock moved back) is recorded at the time of the last
+ *   event instead, because withdrawing consent must never fail.
  *
  * No network, disk, clock or Android types are used. Callers pass the time in.
  * Serialization is a line-based text form (`scope|STATUS|atMillis|version`) that is easy to store
@@ -44,9 +46,23 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
     fun grant(scope: String, atMillis: Long, policyVersion: String): ConsentLedger =
         append(ConsentEvent(scope, ConsentStatus.GRANTED, atMillis, policyVersion))
 
-    /** Records a withdrawal. Throws [IllegalArgumentException] for a bad scope, version or time. */
-    fun withdraw(scope: String, atMillis: Long, policyVersion: String): ConsentLedger =
-        append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, atMillis, policyVersion))
+    /**
+     * Records a withdrawal. Throws [IllegalArgumentException] for a bad scope only (a scope that
+     * can never have been granted). A negative time, or a time earlier than the scope's last
+     * event, is moved up to that event's time (or 0). An invalid [policyVersion] is replaced by
+     * the version of the scope's last event, so withdrawing a granted scope never fails.
+     */
+    fun withdraw(scope: String, atMillis: Long, policyVersion: String): ConsentLedger {
+        val last = events.lastOrNull { it.scope == scope }
+        val floor = last?.atMillis ?: 0L
+        val at = if (atMillis < floor) floor else atMillis
+        val version = when {
+            isValidVersion(policyVersion) -> policyVersion
+            last != null -> last.policyVersion
+            else -> policyVersion // never granted; append() rejects it, nothing to withdraw
+        }
+        return append(ConsentEvent(scope, ConsentStatus.WITHDRAWN, at, version))
+    }
 
     /**
      * Withdraws every scope that is currently granted, in one step. Scopes that are already
@@ -92,6 +108,10 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
          * Rebuilds a ledger from [serialize] output. Lines that do not have four fields, use an
          * unknown status, an invalid scope or version, a negative time, or go back in time for
          * their scope are skipped. Nothing is ever granted by a malformed line.
+         *
+         * Fails closed: when a skipped line names a scope that is granted at that point (for
+         * example a withdrawal cut short by a partial write), a withdrawal is recorded for that
+         * scope instead, so a damaged line can never leave consent switched on.
          */
         fun parse(text: String): ConsentLedger {
             val kept = mutableListOf<ConsentEvent>()
@@ -99,26 +119,37 @@ class ConsentLedger private constructor(private val events: List<ConsentEvent>) 
                 val line = raw.trim()
                 if (line.isEmpty()) continue
                 val parts = line.split('|')
-                if (parts.size != 4) continue
-                val status = ConsentStatus.entries.firstOrNull { it.name == parts[1] } ?: continue
-                val at = parts[2].toLongOrNull() ?: continue
-                val event = ConsentEvent(parts[0], status, at, parts[3])
-                if (!isValidScope(event.scope) || !isValidVersion(event.policyVersion) || at < 0) continue
-                val last = kept.lastOrNull { it.scope == event.scope }
-                if (last != null && at < last.atMillis) continue
-                kept.add(event)
+                val event = parseEvent(parts)
+                val scope = event?.scope ?: parts[0]
+                val last = kept.lastOrNull { it.scope == scope }
+                if (event != null && (last == null || event.atMillis >= last.atMillis)) {
+                    kept.add(event)
+                } else if (last != null && last.status == ConsentStatus.GRANTED) {
+                    kept.add(last.copy(status = ConsentStatus.WITHDRAWN))
+                }
             }
             return ConsentLedger(kept)
+        }
+
+        private fun parseEvent(parts: List<String>): ConsentEvent? {
+            if (parts.size != 4) return null
+            val status = ConsentStatus.entries.firstOrNull { it.name == parts[1] } ?: return null
+            val at = parts[2].toLongOrNull() ?: return null
+            if (!isValidScope(parts[0]) || !isValidVersion(parts[3]) || at < 0) return null
+            return ConsentEvent(parts[0], status, at, parts[3])
         }
 
         /** True when [scope] is lowercase letters, digits, `_` or `.`, starting with a letter. */
         fun isValidScope(scope: String): Boolean = SCOPE_PATTERN.matches(scope)
 
-        /** True when [version] is 1 to 32 characters with no `|`, whitespace or control characters. */
+        /**
+         * True when [version] is 1 to 32 characters with no `|`, whitespace (including Unicode
+         * spaces, which [parse] would trim away) or control characters.
+         */
         fun isValidVersion(version: String): Boolean =
             version.isNotEmpty() &&
                 version.length <= MAX_VERSION_LENGTH &&
-                version.all { it.code > 32 && it.code != 127 && it != '|' }
+                version.all { it.code > 32 && it != '|' && !it.isISOControl() && !it.isWhitespace() && !Character.isSpaceChar(it) }
 
         private fun requireValidScope(scope: String) =
             require(isValidScope(scope)) { "invalid consent scope: $scope" }

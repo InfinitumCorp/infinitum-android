@@ -1894,3 +1894,69 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 
 ### Not done on purpose
 - No merges, no deploys, no Play uploads, no keystores, no local.properties. Reference repos not edited. No installed app uninstalled or data cleared.
+
+## Round 68 - 2026-12-09/10 (Europe/Moscow), CODING-BOT-6 branch qwen6h/infinitum-android-20261209
+
+### Fixed (logic, security and privacy only; no screen, layout, style or copy changed)
+- **core:auth (all 13 apps):** the PKCE verifier and state are now kept in the app's private session prefs (10 minute limit), so Cumulus ID sign-in survives a rotation or process death while the Custom Tab is open. A redirect delivered again with nothing in flight (the launch intent re-read after rotation) no longer flips a signed-in person to Failed. Malformed percent-encoding in the redirect no longer crashes `completeSignIn`; repeated `state`/`code` parameters are refused; only a sanitized error code is echoed; `expires_in` is clamped to 0..30 days; a blank access token is refused.
+- **core:analytics:** Amplitude is now configured explicitly per the analytics rule (the earlier note above said this still needed checking). Settings: sessions-only autocapture, no remote config, no diagnostics, no location listening, no advertising or App Set ID as the device id. Tracking options turn off IP, city, DMA, lat/lng, ADID, App Set ID and carrier. This replaces the deprecated `trackingSessionEvents` flag.
+- **core:network:** response bodies are capped at 2 MiB. A larger body becomes a network error instead of being read into memory.
+- **core:crashlog:** crash messages also redact JSON-style secrets (`"access_token":"..."`) and `Bearer`/`Basic` credentials.
+- **core:support:** header values and section titles now go through `PiiRedactor` and are capped at 512 characters. Before this, only section bodies were redacted.
+- **core:share, core:shortcuts:** length caps no longer cut an emoji in half.
+- **Cumulus:** the drive quota check no longer overflows for huge sizes. Item ids stay unique after a delete followed by an add. A mail subject with a line break is refused (header injection).
+- **Veil:** `example.com:8443/path` opens as an address instead of being refused as an unknown scheme.
+- **Fabric:** the https endpoint check is strict. It refuses credentials, whitespace, a missing host and bad ports.
+- **Scalvs:** approving a request no longer resumes an agent that the operator had paused.
+- **Architect:** a DONE item can no longer be made to wait on an open item.
+- **Node:** withdrawing Share my network anywhere switches sharing off at once. Before, this only happened while the Share screen was open.
+- **Metatron:** the background lock now also applies after the app is swiped away or killed. The time the app went to the background is stored, and a cold start past the 1 minute limit asks for Cumulus ID sign-in again. Before this fix, the in-memory lock reset with each new process.
+- **All 13 apps:** each app now declares `data_extraction_rules.xml`, which excludes all app data from cloud backup and from device-to-device transfer. On Android 12+, `allowBackup="false"` alone does not stop a phone-to-phone transfer, so Cumulus ID tokens could have been copied to a new phone.
+- **Network:** a POST whose connection fails (DNS, TLS, timeout) now returns code -1 like every other network error instead of throwing, and the connection is closed.
+- **Redaction:** a card number followed by more digits (`4111 1111 1111 1111 12/25`), an email with a local part over 64 characters, and zero-padded IPv4 addresses are now redacted. Before, all three passed through in clear.
+- **Offline retries, search, deep links:** a huge stored failure time no longer overflows and skips the backoff. Leading spaces no longer turn a search into match-all. A route pattern that repeats a parameter name is refused.
+- **FirmWallet:** a swap quote that overflows is refused (before, it came back as Ok with 0% impact). Watchlist symbols are ASCII only, so a Cyrillic lookalike of `ETH` is refused.
+- **Spectre:** a value with misplaced commas such as `1,20` is refused instead of being read as $120.
+- **Eidetic:** masked identifiers show at most a third of a short value, so a 5 or 6 character code is no longer mostly revealed.
+- **Sign-in (all apps):** a forged `://callback` with the wrong state, or a stateless error, no longer cancels the sign-in in flight, so the genuine redirect still completes. The code exchange finishes even if the screen rotates mid-exchange. A phone with no browser gets a clear error instead of a crash.
+- **All 13 apps:** one dependency container per process instead of one per screen instance. Rotating the phone no longer wipes in-memory data (Spectre leads, Fabric messages, the FirmWallet watchlist, Veil history) or creates another Amplitude instance, and the launch redirect is not replayed.
+- **CSV export:** the spreadsheet formula guard also covers full-width `＝ ＋ － ＠`.
+- **Share, shortcuts:** links in shared text need a strict host and port, and bidi override characters are stripped. A deep link needs a host or a path.
+- **Consent:** withdrawing consent no longer fails after the phone clock moves back. A policy version containing Unicode spaces is invalid.
+- **Session, Metatron:** a short trip to the background or a stale tap no longer wipes the idle lock, and Metatron checks the lock while it is open.
+- **Cumulus:** sizes never print as "1000 KB", the quota percent no longer overflows, file and folder names refuse control characters and `.` / `..`, and folders can no longer be added past the quota.
+- **Veil:** `host:port` addresses with a later `://` open correctly, and internationalized domains open through punycode instead of going to search. The browser now clears its page cache, form data, DOM storage and cookies when it is closed, and does not save form data.
+- **Node:** sharing limits restored from storage are kept in range from the start.
+- **Updates:** a dismissal stamped far in the future (wrong clock, damaged storage) no longer hides an optional update for good.
+- **Wallet, Metatron:** a NaN, infinite or negative holding value no longer turns the portfolio total into NaN.
+- **THRONE][OS:** opening a tile whose app was uninstalled or disabled after the grid loaded no longer crashes.
+- **Metatron, Scalvs:** an assistant error (for example a network failure once a real model is connected) no longer crashes the app or leaves Send disabled. The message goes back into the draft so it can be sent again. `core:ai` has a shared `replyOrNull`.
+- **Lists:** Veil history (visiting A, then B, then A again), the Architect log, Cumulus sent mail and wallet holdings with a repeated symbol could repeat a list key, which crashes Compose. Keys now include the position.
+- **Typed text:** drafts and form fields in Architect, Fabric, FirmWallet, Metatron, Scalvs and Spectre survive rotation, as Cumulus Mail already did.
+- **Consent on shared devices:** signing out of HRVST, Eidetic, Node or Gnosis resets consent to undecided, so the next person to sign in is asked again instead of inheriting the previous person's answers. Node sharing switches off.
+- **Cumulus:** tapping a folder opens it. Before this, folders showed "Open" but could not be entered.
+- **Analytics:** a signed-in app no longer sends a "signin" page view on every start.
+- **Launch after damaged storage:** a stored value of the wrong type (left by an older build or a damaged file) no longer crash-loops the app on every launch. This covers the Cumulus ID session in all 13 apps, which now reads as signed out, Throne settings, which fall back to defaults, and Metatron's background-lock marker, which fails closed so the lock still applies.
+- **Veil:** if the page's renderer process crashes or is killed for memory, Veil now replaces the browser view instead of the whole app closing. After three renderer losses in a row it stops reloading on its own.
+- **Metatron:** a dark-mode, locale or font-size change no longer restarts the idle-lock clock. Before, these changes could postpone the idle lock indefinitely without any touch. A configuration change also no longer counts as a trip to the background, and a fresh sign-in starts the lock clock before the first lock check.
+- **Sign-in:** if the same redirect arrives twice while the code exchange is still running, the screen no longer flashes Failed.
+- **Sign-in (all 13 apps):** the Cumulus ID redirect now returns to the app screen that is already open (`launchMode="singleTask"`). Before, the redirect stacked a second copy of the screen on top of the sign-in tab, and Back led to a stale sign-in page. Checked on the test phone.
+- **Node:** the Wi-Fi scan permission prompt now appears on Android 12. Android 12 ignores a precise-location request that does not also ask for approximate location, so Node now requests both on Android 8-12. Lint found this.
+- **Lint:** `lintDebug` now passes in every module. It was blocked by a `produceState` error in the Metatron dashboard.
+- **Spectre, Cumulus Mail:** email checks now refuse empty domain labels (`a@b..c`, `a@b.c.`) and control characters. A Cumulus Mail recipient is capped at 254 characters.
+- **Session lock:** a lock that was never started now stays locked after a tap or a background round trip. Before this fix it opened the session (fail-open).
+- **Search:** no-break spaces and other Unicode spaces now separate words. No-break spaces are common in Russian text.
+- **Wallet:** the total of a balance feed that has not emitted yet is 0. Before, it threw an exception.
+- **CSV export:** a zero-width, bidi or BOM character before `=`, `+`, `-` or `@` no longer hides a formula from the guard. C1 control characters are removed.
+- **FirmWallet:** a comma typed as the decimal separator is kept, so "0,5" ETH means 0.5 ETH. Before, the comma was dropped and "0,5" became 5 ETH. This affected both Send and Swap, and Russian and European keyboards type a comma. Commas next to a dot, or several commas, are read as thousands separators ("1,000.5" is 1000.5). A pasted "1,000" could mean 1 or 1000, so that edit and a second decimal point are refused, and the field keeps its previous text. Only ASCII digits are kept.
+- **Node:** the sharing sliders round to the nearest whole number instead of truncating.
+- **Sign-in (all apps):** a token response with `"access_token": null` no longer signs the person in with the literal token text "null". A null id token or email claim is also no longer read as "null". A `token_type` other than Bearer is refused. Token parsing now has JVM tests, using `org.json` as a test-only dependency.
+
+### Verification
+- `gradlew.bat --offline assembleDebug testDebugUnitTest`: BUILD SUCCESSFUL. All 13 APKs built and all JVM unit tests passed. Each fix has new tests.
+- Installed Metatron and Node debug builds on the TECNO KM4 test phone and launched both. A forged or malformed `com.infinitum.node://callback` redirect did not crash the app.
+- `connectedDebugAndroidTest` was not run because there are no androidTest sources.
+
+### Needs William's decision
+- What to do when a blocker is reopened while items that depend on it are already DONE. Today they stay DONE.
+- Eidetic lists the (masked, demo) passport and phone facts even when Identity documents consent is refused. Filtering them would change what the Identity screen shows.

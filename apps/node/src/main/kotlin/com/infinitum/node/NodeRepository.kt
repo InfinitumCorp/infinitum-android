@@ -81,7 +81,8 @@ class FakeNodeRepository(
             CommunityNetwork("demo-3", "Demo lobby", "5 GHz", -74, secured = true),
         ),
     )
-    private val sharingStore = MutableStateFlow(initialSharing)
+    // Restored settings may come from old or damaged storage: keep the limits in range from the start.
+    private val sharingStore = MutableStateFlow(clamped(initialSharing))
 
     override val networks: StateFlow<List<CommunityNetwork>> = networkStore
     override val sharing: StateFlow<SharingSettings> = sharingStore
@@ -91,14 +92,16 @@ class FakeNodeRepository(
     }
 
     override fun setSharing(settings: SharingSettings) {
-        sharingStore.value = settings.copy(
-            maxGuests = NodeRules.clampGuests(settings.maxGuests),
-            capMbps = NodeRules.clampCap(settings.capMbps),
-        )
+        sharingStore.value = clamped(settings)
         persist(sharingStore.value)
     }
 
     companion object {
+        private fun clamped(settings: SharingSettings) = settings.copy(
+            maxGuests = NodeRules.clampGuests(settings.maxGuests),
+            capMbps = NodeRules.clampCap(settings.capMbps),
+        )
+
         val DEFAULT_SHARING = SharingSettings(enabled = false, maxGuests = 3, capMbps = 20)
     }
 }
@@ -148,6 +151,9 @@ class SharedPrefsNodeSharingStore(context: Context) : NodeSharingStore {
 interface NodeConsentStore {
     fun load(): NodeAnswers
     fun save(answers: NodeAnswers)
+
+    /** Forgets every stored answer (all scopes back to undecided). Used on sign-out. */
+    fun clear() = save(emptyMap())
 }
 
 /** Keeps consent answers in app-private SharedPreferences. Failures fall back to "not decided". */
@@ -172,28 +178,69 @@ class SharedPrefsNodeConsentStore(context: Context) : NodeConsentStore {
         }
     }
 
+    override fun clear() {
+        try {
+            prefs.edit().clear().apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the in-memory answers are still reset.
+        }
+    }
+
     private companion object {
         const val PREFS = "node_consent"
     }
 }
 
+/**
+ * Switches sharing off in [repo] when [answers] no longer allow Share my network. Limits are kept.
+ * Called on every consent change so withdrawing consent anywhere takes effect at once.
+ */
+fun enforceSharingConsent(repo: NodeRepository, answers: NodeAnswers) {
+    val current = repo.sharing.value
+    val enforced = NodeRules.restoreSharing(current, answers)
+    if (enforced != current) repo.setSharing(enforced)
+}
+
 /** Holds consent answers as state and writes every change to the store. */
-class NodeConsentController(private val store: NodeConsentStore) {
+class NodeConsentController(
+    private val store: NodeConsentStore,
+    /**
+     * Called after every change, wherever it was made (Share screen, Settings, consent sheet).
+     * The container uses it to switch sharing off at once when Share my network is withdrawn,
+     * instead of relying on the Share screen being open.
+     */
+    private val onChanged: (NodeAnswers) -> Unit = {},
+) {
     private val state = MutableStateFlow(store.load())
     val answers: StateFlow<NodeAnswers> = state
 
     fun setAnswer(scope: NodeScope, allowed: Boolean) {
         state.update { NodeRules.withAnswer(it, scope, allowed) }
-        store.save(state.value)
+        commit()
     }
 
     fun saveAll(draft: Map<NodeScope, Boolean>) {
         state.value = NodeRules.fromDraft(draft)
-        store.save(state.value)
+        commit()
     }
 
     fun revokeAll() {
         state.value = NodeRules.revokeAll()
+        commit()
+    }
+
+    /**
+     * Back to undecided for every scope, in memory and in storage. Called on sign-out so the
+     * next person to sign in on this device does not inherit these answers. Sharing switches off.
+     */
+    fun reset() {
+        state.value = emptyMap()
+        store.clear()
+        onChanged(state.value)
+    }
+
+    private fun commit() {
         store.save(state.value)
+        onChanged(state.value)
     }
 }

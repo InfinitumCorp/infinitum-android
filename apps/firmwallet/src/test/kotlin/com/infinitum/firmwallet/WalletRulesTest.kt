@@ -29,6 +29,17 @@ class WalletRulesTest {
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, 0.0) is RuleResult.Refused)
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, -1.0) is RuleResult.Refused)
         assertTrue(WalletRules.quoteSwap(10.0, 10.0, Double.NaN) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, 10.0, Double.POSITIVE_INFINITY) is RuleResult.Refused)
+    }
+
+    @Test
+    fun swapRefusesNaNOrInfiniteReserves() {
+        // NaN passes every <= comparison, so it must be refused explicitly rather than
+        // yielding an Ok quote with a NaN amountOut.
+        assertTrue(WalletRules.quoteSwap(Double.NaN, 10.0, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, Double.NaN, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(Double.POSITIVE_INFINITY, 10.0, 1.0) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(10.0, Double.NEGATIVE_INFINITY, 1.0) is RuleResult.Refused)
     }
 
     @Test
@@ -67,6 +78,16 @@ class WalletRulesTest {
         assertTrue(WalletRules.checkSend(1.0, 0.0, 0.0, addr) is RuleResult.Refused)
         assertTrue(WalletRules.checkSend(1.0, Double.NaN, 0.0, addr) is RuleResult.Refused)
         assertTrue(WalletRules.checkSend(1.0, -0.5, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, Double.POSITIVE_INFINITY, 0.0, addr) is RuleResult.Refused)
+    }
+
+    @Test
+    fun sendRefusesNaNOrInfiniteFeeAndBalance() {
+        // NaN/Infinity slip past range comparisons, so they must be refused explicitly.
+        assertTrue(WalletRules.checkSend(1.0, 0.1, Double.NaN, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(Double.NaN, 0.1, 0.0, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(1.0, 0.1, Double.POSITIVE_INFINITY, addr) is RuleResult.Refused)
+        assertTrue(WalletRules.checkSend(Double.NEGATIVE_INFINITY, 0.1, 0.0, addr) is RuleResult.Refused)
     }
 
     @Test
@@ -112,5 +133,43 @@ class WalletRulesTest {
         assertTrue(w.remove("SOL"))
         assertFalse(w.remove("SOL"))
         assertEquals(listOf("ETH"), w.all())
+    }
+
+    @Test
+    fun swapRefusesQuoteThatOverflows() {
+        assertTrue(WalletRules.quoteSwap(1e200, 1e200, 1e200) is RuleResult.Refused)
+        assertTrue(WalletRules.quoteSwap(1e300, 1e300, 1e10) is RuleResult.Refused)
+    }
+
+    @Test
+    fun watchlistRefusesNonAsciiLookalikes() {
+        val w = TokenWatchlist(listOf("ETH"))
+        assertTrue(w.add("ЕТН") is RuleResult.Refused) // Cyrillic lookalike of ETH
+        assertTrue(w.add("ＡＢＣ") is RuleResult.Refused) // fullwidth ABC
+        assertTrue(w.add("straße") is RuleResult.Refused)
+        assertTrue(w.add("usdc") is RuleResult.Ok)
+        assertEquals(listOf("ETH", "USDC"), w.all())
+    }
+
+    @Test
+    fun amountInputKeepsCommaAsDecimalSeparator() {
+        assertEquals("0.5", WalletRules.sanitizeAmountInput("0,5"))
+        assertEquals("1.25", WalletRules.sanitizeAmountInput("1.25"))
+        assertEquals("12.5", WalletRules.sanitizeAmountInput("12,5"))
+        // Arabic-Indic digits, spaces and letters are dropped; the result always parses.
+        assertEquals("3", WalletRules.sanitizeAmountInput("٣ 3 ETH"))
+        assertEquals(WalletRules.MAX_AMOUNT_CHARS, WalletRules.sanitizeAmountInput("9".repeat(40)).length)
+    }
+
+    @Test
+    fun amountInputTreatsGroupingCommasAsThousandsAndRefusesAmbiguity() {
+        assertEquals("1000.5", WalletRules.sanitizeAmountInput("1,000.5"))
+        assertEquals("1000000", WalletRules.sanitizeAmountInput("1,000,000"))
+        // "1,000" could be 1 or 1000: the edit is refused and the previous text stays.
+        assertEquals("1", WalletRules.sanitizeAmountInput("1,000", previous = "1"))
+        assertEquals(".000", WalletRules.sanitizeAmountInput(",000"))
+        // A second decimal point is refused, not silently merged ("1.5" + "." stays "1.5").
+        assertEquals("1.5", WalletRules.sanitizeAmountInput("1.5.", previous = "1.5"))
+        assertEquals("1.5", WalletRules.sanitizeAmountInput("1.,5", previous = "1."))
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -19,8 +20,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +40,7 @@ import com.infinitum.core.designsystem.InfinitumSecondaryButton
 import com.infinitum.core.designsystem.InfinitumTopBar
 import com.infinitum.core.designsystem.VerticalGap
 import com.infinitum.core.wallet.TokenBalance
+import com.infinitum.core.wallet.totalFiatUsd
 import com.infinitum.core.wallet.WalletRepository
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +48,8 @@ import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun DashboardScreen(wallet: WalletRepository) {
-    val holdings by produceState<List<TokenBalance>>(initialValue = emptyList(), wallet) {
-        wallet.balances().collect { value = it }
-    }
-    val totalUsd = holdings.sumOf { it.fiatValueUsd }
+    val holdings by remember(wallet) { wallet.balances() }.collectAsState(initial = emptyList<TokenBalance>())
+    val totalUsd = holdings.totalFiatUsd()
     val running = MetatronRules.demoCommands.count { it.running }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -80,7 +80,7 @@ fun DashboardScreen(wallet: WalletRepository) {
             )
             Text(text = "Holdings", color = InfinitumColors.Ink, style = MaterialTheme.typography.titleLarge)
             LazyColumn {
-                items(holdings, key = { it.symbol }) { token ->
+                itemsIndexed(holdings, key = { index, it -> "$index-${it.symbol}" }) { _, token ->
                     InfinitumListRow(
                         title = token.name,
                         subtitle = "%.2f %s".format(token.amount, token.symbol),
@@ -131,7 +131,7 @@ fun CommandsScreen() {
 fun AssistantScreen(assistant: AiClient) {
     val scope = rememberCoroutineScope()
     val transcript = remember { mutableStateListOf<ChatMessage>() }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -166,12 +166,22 @@ fun AssistantScreen(assistant: AiClient) {
                 onClick = {
                     val text = draft.trim()
                     draft = ""
-                    transcript += ChatMessage(ChatMessage.Role.USER, text)
+                    val sent = ChatMessage(ChatMessage.Role.USER, text)
+                    transcript += sent
                     busy = true
                     scope.launch {
-                        val reply: AiReply = assistant.reply(transcript.toList())
-                        transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
-                        busy = false
+                        try {
+                            val reply: AiReply? = MetatronRules.safeReply(assistant, transcript.toList())
+                            if (reply != null) {
+                                transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
+                            } else {
+                                // The assistant failed: take the message back so it can be sent again.
+                                transcript.remove(sent)
+                                if (draft.isEmpty()) draft = text
+                            }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Accent),

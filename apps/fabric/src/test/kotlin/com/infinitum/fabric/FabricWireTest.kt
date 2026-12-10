@@ -53,6 +53,30 @@ class FabricWireTest {
     }
 
     @Test
+    fun malformedOrCredentialEndpointsAreRefused() {
+        for (bad in listOf(
+            "https://#frag",
+            "https://:443/x",
+            "https://user:pw@evil.example/",
+            "https://host\t/",
+            " https://fabric.example.org",
+            "https://fabric.example.org\\@evil.example/",
+            "https://fabric.example.org:0/",
+            "https://fabric.example.org:99999/",
+            "https://fabric.example.org:abc/",
+            "https://-bad.example/",
+        )) {
+            assertFalse("expected refusal for '$bad'", FabricWire.isAcceptableEndpoint(bad))
+        }
+    }
+
+    @Test
+    fun portAndIpv6EndpointsAreAcceptable() {
+        assertTrue(FabricWire.isAcceptableEndpoint("https://fabric.example.org:8443/v1?x=1"))
+        assertTrue(FabricWire.isAcceptableEndpoint("https://[2001:db8::1]:443/v1"))
+    }
+
+    @Test
     fun transportRefusesInsecureEndpointAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
             FabricHttpTransport("http://insecure.example.org") { _, _ -> 200 }

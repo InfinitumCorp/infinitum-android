@@ -77,4 +77,12 @@ class EideticRulesTest {
         assertEquals("****0123", EideticRules.maskTail("+15550100123"))
         assertEquals("****", EideticRules.maskTail("abc"))
     }
+
+    @Test
+    fun maskTailNeverRevealsMostOfAShortValue() {
+        assertEquals("****4", EideticRules.maskTail("X1234"))
+        assertEquals("****56", EideticRules.maskTail("123456"))
+        assertEquals("****678", EideticRules.maskTail("AB12345678"))
+        assertEquals("****5678", EideticRules.maskTail("ABCD12345678"))
+    }
 }

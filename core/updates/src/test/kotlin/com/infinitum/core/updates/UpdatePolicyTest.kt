@@ -127,4 +127,19 @@ class UpdatePolicyTest {
             // ok
         }
     }
+
+    @Test
+    fun `dismissal stamped far in the future does not hide the update for good`() {
+        val d = UpdatePolicy.decide("1.3.0", manifest)
+        val day = UpdatePolicy.DEFAULT_SNOOZE_MILLIS
+        assertTrue(UpdatePolicy.shouldPrompt(d, lastDismissedAtMillis = 10 * day, nowMillis = 0L))
+        assertFalse(UpdatePolicy.shouldPrompt(d, lastDismissedAtMillis = day - 1, nowMillis = 0L))
+    }
+
+    @Test
+    fun `extreme timestamps do not overflow`() {
+        val d = UpdatePolicy.decide("1.3.0", manifest)
+        assertTrue(UpdatePolicy.shouldPrompt(d, lastDismissedAtMillis = Long.MIN_VALUE, nowMillis = Long.MAX_VALUE))
+        assertTrue(UpdatePolicy.shouldPrompt(d, lastDismissedAtMillis = Long.MAX_VALUE, nowMillis = Long.MIN_VALUE))
+    }
 }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.infinitum.core.ai.AiClient
 import com.infinitum.core.ai.ChatMessage
+import com.infinitum.core.ai.replyOrNull
 import com.infinitum.core.auth.AuthState
 import com.infinitum.core.designsystem.InfinitumColors
 import com.infinitum.core.designsystem.InfinitumDivider
@@ -72,7 +74,7 @@ fun ActivityScreen(fleet: AgentFleet) {
 fun ConsoleScreen(assistant: AiClient) {
     val scope = rememberCoroutineScope()
     val transcript = remember { mutableStateListOf<ChatMessage>() }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -106,12 +108,22 @@ fun ConsoleScreen(assistant: AiClient) {
                 onClick = {
                     val text = draft.trim()
                     draft = ""
-                    transcript += ChatMessage(ChatMessage.Role.USER, text)
+                    val sent = ChatMessage(ChatMessage.Role.USER, text)
+                    transcript += sent
                     busy = true
                     scope.launch {
-                        val reply = assistant.reply(transcript.toList())
-                        transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
-                        busy = false
+                        try {
+                            val reply = assistant.replyOrNull(transcript.toList())
+                            if (reply != null) {
+                                transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
+                            } else {
+                                // The assistant failed: take the instruction back so it can be sent again.
+                                transcript.remove(sent)
+                                if (draft.isEmpty()) draft = text
+                            }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Accent),

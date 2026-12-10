@@ -17,8 +17,8 @@ object DriveSizeFormat {
         if (safe < 1_000L) return "$safe B"
         var value = safe.toDouble()
         var index = 0
-        // 999.95 is the smallest value that would print as "1000" in the next step, so roll over first.
-        while (value >= 999.95 && index < units.lastIndex) {
+        // Values of 100 and up print with no decimals, so 999.5 already rounds to "1000": roll over first.
+        while (value >= 999.5 && index < units.lastIndex) {
             value /= 1_000.0
             index++
         }
@@ -35,6 +35,8 @@ object DriveSizeFormat {
     fun usagePercent(usedBytes: Long, quotaBytes: Long): Int {
         if (quotaBytes <= 0L) return 100
         val used = usedBytes.coerceAtLeast(0L)
-        return minOf(100L, used * 100L / quotaBytes).toInt()
+        if (used >= quotaBytes) return 100
+        // used < quotaBytes here; divide first when used * 100 could overflow.
+        return if (used <= Long.MAX_VALUE / 100L) (used * 100L / quotaBytes).toInt() else (used / (quotaBytes / 100L)).coerceAtMost(99L).toInt()
     }
 }

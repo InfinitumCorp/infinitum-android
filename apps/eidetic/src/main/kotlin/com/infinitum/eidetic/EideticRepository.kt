@@ -27,6 +27,9 @@ class FakeEideticRepository : EideticRepository {
 interface ConsentStore {
     fun load(): Map<ConsentScope, Boolean>
     fun save(answers: Map<ConsentScope, Boolean>)
+
+    /** Forgets every stored answer (all scopes back to undecided). Used on sign-out. */
+    fun clear() = save(emptyMap())
 }
 
 /** Keeps consent answers in app-private SharedPreferences. Failures fall back to "not decided". */
@@ -48,6 +51,14 @@ class SharedPrefsConsentStore(context: Context) : ConsentStore {
             }.apply()
         } catch (_: RuntimeException) {
             // Storage is unavailable: the answers still hold for this process.
+        }
+    }
+
+    override fun clear() {
+        try {
+            prefs.edit().clear().apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the in-memory answers are still reset.
         }
     }
 
@@ -82,5 +93,14 @@ class ConsentController(private val store: ConsentStore) {
     fun revokeAll() {
         state.value = EideticRules.revokeAll()
         store.save(state.value)
+    }
+
+    /**
+     * Back to undecided for every scope, in memory and in storage. Called on sign-out so the
+     * next person to sign in on this device does not inherit these answers.
+     */
+    fun reset() {
+        state.value = emptyMap()
+        store.clear()
     }
 }

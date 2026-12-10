@@ -103,6 +103,18 @@ class ShortcutPlannerTest {
         assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a b", scheme))
         assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a\u0001b", scheme))
         assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a\u007fb", scheme))
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a\u0085b", scheme))
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a b", scheme))
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://a‮b", scheme))
+    }
+
+    @Test
+    fun deepLinkWithOnlySlashesQueryOrFragmentIsRejected() {
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme:///", scheme))
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://?x=1", scheme))
+        assertFalse(ShortcutPlanner.isSafeDeepLink("$scheme://#top", scheme))
+        assertTrue(ShortcutPlanner.isSafeDeepLink("$scheme://agents?tab=1", scheme))
+        assertTrue(ShortcutPlanner.isSafeDeepLink("$scheme:///agents", scheme))
     }
 
     @Test
@@ -132,5 +144,11 @@ class ShortcutPlannerTest {
     @Test
     fun emptyInputGivesEmptyOutput() {
         assertTrue(ShortcutPlanner.plan(emptyList(), scheme).isEmpty())
+    }
+
+    @Test
+    fun labelCapNeverSplitsASurrogatePair() {
+        val label = ShortcutPlanner.cleanLabel("abcdefghi😀", ShortcutPlanner.MAX_SHORT_LABEL)
+        assertEquals("abcdefghi", label)
     }
 }

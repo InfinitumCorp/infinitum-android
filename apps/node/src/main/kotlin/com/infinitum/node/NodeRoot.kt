@@ -47,11 +47,14 @@ fun NodeRoot(container: NodeContainer) {
     val signedIn = authState is AuthState.SignedIn
     val decided = NodeRules.isDecided(answers)
     val backStack by navController.currentBackStackEntryAsState()
-    val current = backStack?.destination?.route ?: NodeRoute.SignIn.path
+    // Null until the NavHost has its first destination (cold start, rotation). The page view waits
+    // for it, so a signed-in person does not send a spurious "signin" page view on every start.
+    val route = backStack?.destination?.route
+    val current = route ?: NodeRoute.SignIn.path
 
     // Page views only, per Infinitum analytics rules. Route names only.
-    LaunchedEffect(current) {
-        container.analytics.pageView(current)
+    LaunchedEffect(route) {
+        route?.let { container.analytics.pageView(it) }
     }
 
     val target = when {

@@ -41,10 +41,12 @@ object ShortcutPlanner {
      */
     fun isSafeDeepLink(link: String, scheme: String): Boolean {
         if (!isValidAppScheme(scheme)) return false
-        if (link.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7f }) return false
+        if (link.any { it.isWhitespace() || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return false
         val prefix = "$scheme://"
         if (!link.startsWith(prefix, ignoreCase = true)) return false
-        return link.length > prefix.length
+        // "app:///", "app://?x" and "app://#" have neither a host nor a path segment.
+        val hostAndPath = link.substring(prefix.length).substringBefore('?').substringBefore('#')
+        return hostAndPath.any { it != '/' }
     }
 
     /** Returns the shortcuts to publish, best first, at most [MAX_SHORTCUTS]. Never throws. */
@@ -90,6 +92,9 @@ object ShortcutPlanner {
         }
         val collapsed = stripped.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
         if (collapsed.isEmpty()) return null
-        return if (collapsed.length <= max) collapsed else collapsed.substring(0, max).trimEnd()
+        if (collapsed.length <= max) return collapsed
+        // Never leave half of an emoji (a lone high surrogate) at the end of a launcher label.
+        val end = if (collapsed[max - 1].isHighSurrogate()) max - 1 else max
+        return collapsed.substring(0, end).trimEnd().ifEmpty { null }
     }
 }

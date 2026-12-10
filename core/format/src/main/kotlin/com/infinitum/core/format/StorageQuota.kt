@@ -22,7 +22,7 @@ object StorageQuota {
         require(totalBytes >= 0) { "total bytes must not be negative: $totalBytes" }
         if (totalBytes == 0L) return Level.UNKNOWN
         if (usedBytes >= totalBytes) return Level.FULL
-        val percent = usedBytes * 100 / totalBytes
+        val percent = percentOf(usedBytes, totalBytes)
         return if (percent >= NEAR_FULL_PERCENT) Level.NEAR_FULL else Level.OK
     }
 
@@ -31,6 +31,11 @@ object StorageQuota {
         require(usedBytes >= 0) { "used bytes must not be negative: $usedBytes" }
         require(totalBytes >= 0) { "total bytes must not be negative: $totalBytes" }
         if (totalBytes == 0L) return null
-        return minOf(100L, usedBytes * 100 / totalBytes).toInt()
+        return minOf(100L, percentOf(usedBytes, totalBytes)).toInt()
     }
+
+    /** used * 100 / total, rounded down, without overflowing for sizes past Long.MAX_VALUE / 100. */
+    private fun percentOf(usedBytes: Long, totalBytes: Long): Long =
+        if (usedBytes <= Long.MAX_VALUE / 100) usedBytes * 100 / totalBytes
+        else Math.floor(usedBytes.toDouble() * 100.0 / totalBytes.toDouble()).toLong()
 }

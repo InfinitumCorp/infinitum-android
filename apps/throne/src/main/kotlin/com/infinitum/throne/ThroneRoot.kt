@@ -41,11 +41,14 @@ fun ThroneRoot(container: ThroneContainer) {
     val authState by container.auth.state.collectAsState()
     val signedIn = authState is AuthState.SignedIn
     val backStack by navController.currentBackStackEntryAsState()
-    val current = backStack?.destination?.route ?: ThroneRoute.SignIn.path
+    // Null until the NavHost has its first destination (cold start, rotation). The page view waits
+    // for it, so a signed-in person does not send a spurious "signin" page view on every start.
+    val route = backStack?.destination?.route
+    val current = route ?: ThroneRoute.SignIn.path
 
     // Page views only, per Infinitum analytics rules. Route names only.
-    LaunchedEffect(current) {
-        container.analytics.pageView(current)
+    LaunchedEffect(route) {
+        route?.let { container.analytics.pageView(it) }
     }
 
     val target = if (signedIn) ThroneRoute.Home.path else ThroneRoute.SignIn.path

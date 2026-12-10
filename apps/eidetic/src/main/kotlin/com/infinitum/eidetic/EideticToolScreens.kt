@@ -132,7 +132,7 @@ fun EideticSettingsScreen(container: EideticContainer) {
                 )
                 VerticalGap(8)
                 OutlinedButton(
-                    onClick = { container.auth.signOut() },
+                    onClick = { container.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Sign out") }
             }

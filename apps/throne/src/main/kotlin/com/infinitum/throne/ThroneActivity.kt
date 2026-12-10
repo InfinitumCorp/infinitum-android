@@ -14,13 +14,15 @@ class ThroneActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        container = ThroneContainer(this)
+        container = ThroneContainer.get(this)
         setContent {
             InfinitumTheme {
                 ThroneRoot(container = container)
             }
         }
-        handleCallback(intent)
+        // A recreated activity (rotation, process restore) re-reads its launch intent; the redirect
+        // in it was already handled, so only a fresh launch completes sign-in from it.
+        if (savedInstanceState == null) handleCallback(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

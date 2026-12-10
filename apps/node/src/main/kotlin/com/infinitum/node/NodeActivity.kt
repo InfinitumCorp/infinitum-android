@@ -14,13 +14,15 @@ class NodeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        container = NodeContainer(this)
+        container = NodeContainer.get(this)
         setContent {
             InfinitumTheme {
                 NodeRoot(container = container)
             }
         }
-        handleCallback(intent)
+        // A recreated activity (rotation, process restore) re-reads its launch intent; the redirect
+        // in it was already handled, so only a fresh launch completes sign-in from it.
+        if (savedInstanceState == null) handleCallback(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

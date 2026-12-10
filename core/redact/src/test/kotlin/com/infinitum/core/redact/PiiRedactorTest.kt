@@ -123,4 +123,23 @@ class PiiRedactorTest {
         val result = PiiRedactor.redact("$pad bob@example.com")
         assertTrue(result.text.endsWith("[email]"))
     }
+
+    @Test
+    fun cardFollowedByMoreDigitsIsStillRedacted() {
+        val r = PiiRedactor.redact("card 4111 1111 1111 1111 12/25")
+        assertEquals("card [card] 12/25", r.text)
+        assertEquals(1, r.counts[PiiKind.CARD])
+        assertEquals("[card] 12", PiiRedactor.redact("4111111111111111 12").text)
+    }
+
+    @Test
+    fun emailWithLongLocalPartIsRedacted() {
+        assertEquals("to [email]", PiiRedactor.redact("to " + "a".repeat(70) + "@example.com").text)
+    }
+
+    @Test
+    fun zeroPaddedIpv4IsRedactedButOutOfRangeIsNot() {
+        assertEquals("host [ip]", PiiRedactor.redact("host 192.168.001.010").text)
+        assertFalse(PiiRedactor.redact("v 999.1.1.1").changed)
+    }
 }

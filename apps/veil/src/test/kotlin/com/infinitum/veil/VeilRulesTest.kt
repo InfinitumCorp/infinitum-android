@@ -30,6 +30,35 @@ class VeilRulesTest {
     }
 
     @Test
+    fun bareHostWithPortIsNotMistakenForAScheme() {
+        assertEquals("https://example.com:8443/path", opened("example.com:8443/path"))
+        assertEquals("https://example.com:8443", opened("example.com:8443"))
+        assertEquals(
+            "https://example.com:8443/redirect?u=http://x",
+            opened("example.com:8443/redirect?u=http://x"),
+        )
+    }
+
+    @Test
+    fun internationalizedDomainOpensAsAnAddressNotASearch() {
+        assertEquals("https://xn--e1afmkfd.xn--p1ai", opened("пример.рф"))
+        assertEquals(
+            "https://xn--e1afmkfd.xn--p1ai/path",
+            opened("пример.рф/path"),
+        )
+        // A single Cyrillic word is still a search.
+        assertTrue(opened("привет").startsWith(VeilRules.SEARCH_PREFIX))
+    }
+
+    @Test
+    fun schemeLikeInputsStayRefused() {
+        refused("javascript:alert(1)")
+        refused("file:///etc/hosts")
+        refused("intent://x.example#Intent;end")
+        refused("data:text/html,hi")
+    }
+
+    @Test
     fun explicitHttpIsUpgradedToHttps() {
         assertEquals("https://example.com/", opened("http://example.com/"))
     }

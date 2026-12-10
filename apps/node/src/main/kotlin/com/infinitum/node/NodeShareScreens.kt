@@ -1,5 +1,6 @@
 package com.infinitum.node
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,7 +78,7 @@ fun ShareScreen(
         )
         Slider(
             value = sharing.maxGuests.toFloat(),
-            onValueChange = { repository.setSharing(sharing.copy(maxGuests = NodeRules.clampGuests(it.toInt()))) },
+            onValueChange = { repository.setSharing(sharing.copy(maxGuests = NodeRules.clampGuests(it.roundToInt()))) },
             valueRange = NodeRules.MIN_GUESTS.toFloat()..NodeRules.MAX_GUESTS.toFloat(),
             steps = NodeRules.MAX_GUESTS - NodeRules.MIN_GUESTS - 1,
         )
@@ -87,7 +88,7 @@ fun ShareScreen(
         )
         Slider(
             value = sharing.capMbps.toFloat(),
-            onValueChange = { repository.setSharing(sharing.copy(capMbps = NodeRules.clampCap(it.toInt()))) },
+            onValueChange = { repository.setSharing(sharing.copy(capMbps = NodeRules.clampCap(it.roundToInt()))) },
             valueRange = NodeRules.MIN_CAP_MBPS.toFloat()..NodeRules.MAX_CAP_MBPS.toFloat(),
         )
         Text(
@@ -153,7 +154,7 @@ fun NodeSettingsScreen(container: NodeContainer) {
                 )
                 VerticalGap(8)
                 OutlinedButton(
-                    onClick = { container.auth.signOut() },
+                    onClick = { container.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Sign out") }
             }

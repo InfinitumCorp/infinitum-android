@@ -51,6 +51,14 @@ class CsvExportTest {
     }
 
     @Test
+    fun fullWidthFormulaStartersAreNeutralised() {
+        assertEquals("'＝SUM(A1)", CsvExport.escape(t("＝SUM(A1)")))
+        assertEquals("'＋1", CsvExport.escape(t("＋1")))
+        assertEquals("'－1", CsvExport.escape(t("－1")))
+        assertEquals("'＠x", CsvExport.escape(t("＠x")))
+    }
+
+    @Test
     fun guardInsideTheMiddleIsLeftAlone() {
         assertEquals("a=b", CsvExport.escape(t("a=b")))
         assertEquals("ok-name", CsvExport.escape(t("ok-name")))
@@ -131,5 +139,15 @@ class CsvExportTest {
             "\"'=HYPERLINK(\"\"http://x\"\")\",file,0,false\r\n" +
             "Photos,folder,,false\r\n"
         assertEquals(expected, csv)
+    }
+
+    @Test
+    fun invisibleLeadingCharacterDoesNotHideAFormula() {
+        assertEquals("'​=1+1", CsvExport.escape(t("​=1+1")))
+        assertEquals("'﻿@SUM(A1)", CsvExport.escape(t("﻿@SUM(A1)")))
+        // C1 control (NEL) is removed, then the guard sees '='.
+        assertEquals("'=1+1", CsvExport.escape(t("=1+1")))
+        // Zero-width joiners inside text (emoji sequences) are kept.
+        assertEquals("a‍b", CsvExport.escape(t("a‍b")))
     }
 }

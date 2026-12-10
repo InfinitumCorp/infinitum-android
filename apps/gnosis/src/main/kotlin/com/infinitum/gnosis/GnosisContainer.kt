@@ -36,7 +36,29 @@ class GnosisContainer(context: Context) {
         breachConsentStore.save(granted)
     }
 
+    /**
+     * Signs out and resets this device's consent answers to undecided, so the next person who
+     * signs in here starts from "off" and is asked again instead of inheriting these answers.
+     */
+    fun signOut() {
+        setBreachConsent(false)
+        auth.signOut()
+    }
+
     companion object {
+        @Volatile
+        private var instance: GnosisContainer? = null
+
+        /**
+         * One graph per process, built on the application context. Activity recreation (rotation,
+         * dark-mode or locale change) reuses it, so in-memory data, the sign-in in flight and the
+         * single Amplitude instance survive instead of being rebuilt per activity.
+         */
+        fun get(context: Context): GnosisContainer =
+            instance ?: synchronized(this) {
+                instance ?: GnosisContainer(context.applicationContext).also { instance = it }
+            }
+
         const val REDIRECT_URI = "com.infinitum.gnosis://callback"
     }
 }

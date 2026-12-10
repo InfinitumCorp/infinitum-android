@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +43,7 @@ private const val DEMO_NETWORK_FEE_ETH = 0.0021
 fun WalletScreen(wallet: WalletRepository) {
     val balances by wallet.balances().collectAsState(initial = emptyList())
     val total = balances.sumOf { it.fiatValueUsd }
-    var showSend by remember { mutableStateOf(false) }
+    var showSend by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Wallet")
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -59,7 +61,7 @@ fun WalletScreen(wallet: WalletRepository) {
             }
         }
         LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
-            items(balances, key = { it.symbol }) { token: TokenBalance ->
+            itemsIndexed(balances, key = { index, it -> "$index-${it.symbol}" }) { _, token: TokenBalance ->
                 InfinitumListRow(
                     title = "${token.symbol} · ${token.name}",
                     subtitle = "%,.4f ${token.symbol}".format(token.amount),
@@ -77,8 +79,8 @@ fun WalletScreen(wallet: WalletRepository) {
  */
 @Composable
 fun SendForm(ethBalance: Double) {
-    var amountText by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf("") }
     var review by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,7 +91,7 @@ fun SendForm(ethBalance: Double) {
         )
         OutlinedTextField(
             value = amountText,
-            onValueChange = { amountText = it.filter { c -> c.isDigit() || c == '.' }.take(16) },
+            onValueChange = { amountText = WalletRules.sanitizeAmountInput(it, amountText) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -125,7 +127,7 @@ private const val DEMO_RESERVE_OUT = 2_000_000.0
 
 @Composable
 fun SwapScreen() {
-    var input by remember { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
     val amount = input.toDoubleOrNull() ?: 0.0
     val result = if (input.isBlank()) null else WalletRules.quoteSwap(DEMO_RESERVE_IN, DEMO_RESERVE_OUT, amount)
 
@@ -141,7 +143,7 @@ fun SwapScreen() {
         )
         OutlinedTextField(
             value = input,
-            onValueChange = { input = it.filter { c -> c.isDigit() || c == '.' }.take(16) },
+            onValueChange = { input = WalletRules.sanitizeAmountInput(it, input) },
             label = { Text("Amount in ETH") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -163,7 +165,7 @@ fun SwapScreen() {
 @Composable
 fun TokensScreen(watchlist: TokenWatchlist) {
     var symbols by remember { mutableStateOf(watchlist.all()) }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
