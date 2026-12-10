@@ -1978,5 +1978,6 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 - **THRONE][OS:** the settings store falls back to defaults on any storage failure and never throws on save.
 
 ### Verification
-- Pure-JVM core modules (`--offline`): 18 modules pass `testDebugUnitTest` with 0 failures (a11y, ai, consent, crashlog, deeplink, export, format, network, offline, power, redact, search, session, share, shortcuts, support, updates, wallet).
-- Not verified in this round: `assembleDebug`, app-module unit tests and `connectedDebugAndroidTest`. The build machine's Gradle cache was wiped, and dl.google.com, plugins.gradle.org and Maven Central kept failing TLS handshakes, so androidx and AGP artifacts could not be downloaded. The app-module fixes above (sign-out reset, Spectre, Architect, Scalvs, Cumulus, Node, Throne) have unit tests but still need a full build. On the TECNO KM4 test phone, the debug builds installed in the previous round all launched without crashing.
+- 2026-12-10 18:11 MSK, on commit 274192e: `gradlew.bat testDebugUnitTest assembleDebug --continue --refresh-dependencies` passed (BUILD SUCCESSFUL in 5m 7s). Unit tests: 13 apps, 437 tests, 0 failures; 21 core modules, 361 tests, 0 failures. All 13 debug APKs built.
+- TECNO KM4 test phone: 12 of the 13 debug APKs installed with `adb install -r` and each launched with a live process and an empty crash log. Fabric did not install because the phone already has `com.infinitum.fabric` at version code 25 from another build. It was left in place, not downgraded.
+- `connectedDebugAndroidTest`: no module has `src/androidTest`, so there are no instrumented tests to run.
