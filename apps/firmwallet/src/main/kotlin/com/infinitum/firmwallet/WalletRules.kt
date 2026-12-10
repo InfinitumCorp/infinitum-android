@@ -126,7 +126,7 @@ object WalletRules {
 }
 
 /** Watchlist of token symbols the user follows. Symbols are trimmed, upper-cased and unique. */
-class TokenWatchlist(initial: List<String> = emptyList()) {
+class TokenWatchlist(private val initial: List<String> = emptyList()) {
 
     private val symbols = LinkedHashSet<String>()
 
@@ -154,6 +154,12 @@ class TokenWatchlist(initial: List<String> = emptyList()) {
     }
 
     fun remove(raw: String): Boolean = symbols.remove(raw.trim().uppercase())
+
+    /** Back to the starting symbols. Called on sign-out so the next person does not see this list. */
+    fun reset() {
+        symbols.clear()
+        initial.forEach { add(it) }
+    }
 
     companion object {
         const val MAX_SYMBOL_LENGTH = 12

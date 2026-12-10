@@ -128,6 +128,15 @@ class WalletRulesTest {
     }
 
     @Test
+    fun watchlistResetRestoresTheStartingSymbols() {
+        val w = TokenWatchlist(listOf("eth", "sol"))
+        w.add("PEPE")
+        w.remove("ETH")
+        w.reset()
+        assertEquals(listOf("ETH", "SOL"), w.all())
+    }
+
+    @Test
     fun watchlistRemove() {
         val w = TokenWatchlist(listOf("sol", "eth"))
         assertTrue(w.remove("SOL"))

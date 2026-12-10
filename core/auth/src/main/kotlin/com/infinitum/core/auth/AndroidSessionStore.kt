@@ -1,5 +1,6 @@
 package com.infinitum.core.auth
 
+import android.annotation.SuppressLint
 import android.content.Context
 
 /**
@@ -45,6 +46,7 @@ class AndroidSessionStore(
     }
 
     // commit(), not apply(): the process can be killed right after the Custom Tab opens.
+    @SuppressLint("ApplySharedPref")
     override fun savePending(pending: PendingAuthorization) {
         prefs.edit()
             .putString(KEY_PENDING_STATE, pending.state)
