@@ -213,7 +213,7 @@ private fun NewLeadForm(repository: SpectreRepository, onDone: () -> Unit) {
     }
 }
 
-private fun newId(): String = "lead-" + System.currentTimeMillis().toString(36)
+private fun newId(): String = SpectreRules.newLeadId()
 
 @Composable
 fun SpectreSettingsScreen(container: SpectreContainer) {

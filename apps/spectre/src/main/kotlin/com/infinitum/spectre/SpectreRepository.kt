@@ -26,8 +26,9 @@ class FakeSpectreRepository : SpectreRepository {
 
     override val leads: StateFlow<List<Lead>> = store
 
+    /** Adds a lead. A lead whose id is already present is ignored, so ids stay unique. */
     override fun add(lead: Lead) {
-        store.update { it + lead }
+        store.update { list -> if (list.any { it.id == lead.id }) list else list + lead }
     }
 
     override fun update(lead: Lead) {
