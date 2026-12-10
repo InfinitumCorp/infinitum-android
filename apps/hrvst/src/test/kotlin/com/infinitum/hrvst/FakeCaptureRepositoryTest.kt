@@ -51,4 +51,19 @@ class FakeCaptureRepositoryTest {
         assertNull(added[1].durationSeconds)
         assertNull(added[1].place)
     }
+
+    @Test
+    fun resetDropsStubsAndReviewDecisions() {
+        val repo = FakeCaptureRepository()
+        val demo = repo.captures.value
+        repo.addStubCapture(CaptureKind.Photo, place = "Hall B")
+        repo.setStatus("demo-1", ReviewStatus.Discard)
+
+        repo.reset()
+
+        assertEquals(demo, repo.captures.value)
+        // Numbering restarts from the demo set, so ids stay unique after a reset.
+        repo.addStubCapture(CaptureKind.Clip, place = null)
+        assertEquals("stub-${demo.size + 1}", repo.captures.value.last().id)
+    }
 }

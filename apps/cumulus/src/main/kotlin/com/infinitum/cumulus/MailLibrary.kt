@@ -30,11 +30,18 @@ class MailLibrary(
     initial: List<MailMessage> = DemoMail.messages,
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val startMessages = initial
     private val mutableMessages = MutableStateFlow(initial)
     val messages: StateFlow<List<MailMessage>> = mutableMessages.asStateFlow()
 
     private val mutableSent = MutableStateFlow<List<SentMail>>(emptyList())
     val sent: StateFlow<List<SentMail>> = mutableSent.asStateFlow()
+
+    /** Back to the starting inbox with nothing sent. Called on sign-out. */
+    fun reset() {
+        mutableMessages.value = startMessages
+        mutableSent.value = emptyList()
+    }
 
     /** Inbox: not archived, newest first. */
     fun inbox(): List<MailMessage> =

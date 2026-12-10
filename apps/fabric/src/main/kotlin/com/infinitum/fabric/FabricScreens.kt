@@ -218,7 +218,7 @@ fun FabricSettingsScreen(container: FabricContainer) {
                 text = "Analytics: page views and sessions only (Amplitude, US region).",
                 color = InfinitumColors.Slate,
             )
-            OutlinedButton(onClick = { container.auth.signOut() }) { Text("Sign out") }
+            OutlinedButton(onClick = { container.signOut() }) { Text("Sign out") }
         }
     }
 }

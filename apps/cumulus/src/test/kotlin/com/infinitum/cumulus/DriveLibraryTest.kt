@@ -122,4 +122,16 @@ class DriveLibraryTest {
         val ids = lib.items.value.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
     }
+
+    @Test
+    fun resetRestoresTheStartingFilesAndClearsActivity() {
+        val lib = library()
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "Private"))
+        lib.delete("f1")
+
+        lib.reset()
+
+        assertEquals(items, lib.items.value)
+        assertTrue(lib.activity.value.isEmpty())
+    }
 }

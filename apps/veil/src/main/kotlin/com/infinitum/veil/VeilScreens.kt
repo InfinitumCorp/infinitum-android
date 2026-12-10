@@ -266,6 +266,6 @@ fun VeilSettingsScreen(container: VeilContainer) {
             caption = "Veil has no analytics. No Amplitude or other tracker is built in.",
         )
         VerticalGap(8)
-        InfinitumSecondaryButton(text = "Sign out", onClick = { container.auth.signOut() })
+        InfinitumSecondaryButton(text = "Sign out", onClick = { container.signOut() })
     }
 }

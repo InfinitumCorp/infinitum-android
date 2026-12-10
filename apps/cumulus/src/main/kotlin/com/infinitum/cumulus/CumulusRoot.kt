@@ -238,6 +238,6 @@ fun CumulusSettingsScreen(container: CumulusContainer) {
             caption = "Set cumulus.issuer in gradle properties to use a mirror.",
         )
         VerticalGap(8)
-        InfinitumSecondaryButton(text = "Sign out", onClick = { container.auth.signOut() })
+        InfinitumSecondaryButton(text = "Sign out", onClick = { container.signOut() })
     }
 }

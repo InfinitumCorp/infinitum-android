@@ -28,11 +28,19 @@ class DriveLibrary(
     val quotaBytes: Long = DemoDrive.QUOTA_BYTES,
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val startItems = initial
     private val mutableItems = MutableStateFlow(initial)
     val items: StateFlow<List<DriveItem>> = mutableItems.asStateFlow()
 
     private val mutableActivity = MutableStateFlow<List<String>>(emptyList())
     val activity: StateFlow<List<String>> = mutableActivity.asStateFlow()
+
+    /** Back to the starting files with no activity. Called on sign-out. */
+    fun reset() {
+        mutableItems.value = startItems
+        mutableActivity.value = emptyList()
+        idSequence = 0L
+    }
 
     fun childrenOf(parentId: String?): List<DriveItem> =
         items.value.filter { it.parentId == parentId }.sortedWith(

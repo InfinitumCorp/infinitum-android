@@ -129,4 +129,17 @@ class AgentFleetTest {
         assertEquals("Paused by operator", log.first().message)
         assertEquals("Resumed by operator", log.last().message)
     }
+
+    @Test
+    fun resetRestoresTheStartingFleetAndClearsActivity() {
+        val f = fleet()
+        f.setPaused("a", paused = true)
+        f.decide("r1", ApprovalDecision.APPROVED)
+
+        f.reset()
+
+        assertEquals(agents, f.agents.value)
+        assertEquals(approvals, f.approvals.value)
+        assertTrue(f.activity.value.isEmpty())
+    }
 }

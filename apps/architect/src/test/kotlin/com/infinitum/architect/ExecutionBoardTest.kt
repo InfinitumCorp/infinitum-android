@@ -259,4 +259,20 @@ class ExecutionBoardTest {
         assertEquals(ExecutionBoard.MAX_ACTIVITY, b.activity.value.size)
         assertEquals("Added \"Item ${ExecutionBoard.MAX_ACTIVITY + 49}\"", b.activity.value.first().message)
     }
+
+    @Test
+    fun resetRestoresTheStartingBoardAndClearsActivity() {
+        val b = board()
+        b.advance("a")
+        val added = b.addItem("p", "Private task")
+        b.removeItem("c")
+
+        b.reset()
+
+        assertEquals(items, b.items.value)
+        assertEquals(projects, b.projects.value)
+        assertTrue(b.activity.value.isEmpty())
+        // Id numbering restarts, so the first new item gets the same id as before the reset.
+        assertEquals(added?.id, b.addItem("p", "Next")?.id)
+    }
 }

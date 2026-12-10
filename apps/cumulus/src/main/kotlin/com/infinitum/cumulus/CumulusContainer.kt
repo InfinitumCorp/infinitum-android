@@ -27,6 +27,16 @@ class CumulusContainer(context: Context) {
 
     val mail: MailLibrary = MailLibrary()
 
+    /**
+     * Signs out and drops every file change and sent mail made this session. The container lives
+     * for the whole process, so without this the next person to sign in on this device would see them.
+     */
+    fun signOut() {
+        drive.reset()
+        mail.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: CumulusContainer? = null

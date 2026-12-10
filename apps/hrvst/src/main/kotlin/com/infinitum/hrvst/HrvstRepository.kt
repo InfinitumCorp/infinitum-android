@@ -10,11 +10,42 @@ interface CaptureRepository {
     val captures: StateFlow<List<Capture>>
     fun setStatus(id: String, status: ReviewStatus)
     fun addStubCapture(kind: CaptureKind, place: String?)
+
+    /** Drops every capture and review decision made this session. Called on sign-out. */
+    fun reset()
 }
 
 /** Demo captures only. Nothing comes from paired glasses, the microphone or the place service. */
 class FakeCaptureRepository : CaptureRepository {
-    private val store = MutableStateFlow(
+    private val store = MutableStateFlow(demoCaptures())
+
+    override val captures: StateFlow<List<Capture>> = store
+
+    override fun setStatus(id: String, status: ReviewStatus) {
+        store.update { HrvstRules.withStatus(it, id, status) }
+    }
+
+    override fun addStubCapture(kind: CaptureKind, place: String?) {
+        store.update { current ->
+            val n = current.size + 1
+            current + Capture(
+                id = "stub-$n",
+                kind = kind,
+                title = "Stub ${kind.label.lowercase()} $n",
+                capturedAt = "Stub · now",
+                durationSeconds = if (kind == CaptureKind.Clip) 10 else null,
+                place = place,
+                status = ReviewStatus.New,
+            )
+        }
+    }
+
+    /** Back to the demo set, so the next person on this device never sees the last person's captures. */
+    override fun reset() {
+        store.value = demoCaptures()
+    }
+
+    private fun demoCaptures(): List<Capture> =
         listOf(
             Capture(
                 id = "demo-1",
@@ -43,29 +74,7 @@ class FakeCaptureRepository : CaptureRepository {
                 place = null,
                 status = ReviewStatus.Discard,
             ),
-        ),
-    )
-
-    override val captures: StateFlow<List<Capture>> = store
-
-    override fun setStatus(id: String, status: ReviewStatus) {
-        store.update { HrvstRules.withStatus(it, id, status) }
-    }
-
-    override fun addStubCapture(kind: CaptureKind, place: String?) {
-        store.update { current ->
-            val n = current.size + 1
-            current + Capture(
-                id = "stub-$n",
-                kind = kind,
-                title = "Stub ${kind.label.lowercase()} $n",
-                capturedAt = "Stub · now",
-                durationSeconds = if (kind == CaptureKind.Clip) 10 else null,
-                place = place,
-                status = ReviewStatus.New,
-            )
-        }
-    }
+        )
 }
 
 /** Where consent answers are kept between launches. */

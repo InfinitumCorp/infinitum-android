@@ -39,9 +39,11 @@ class GnosisContainer(context: Context) {
     /**
      * Signs out and resets this device's consent answers to undecided, so the next person who
      * signs in here starts from "off" and is asked again instead of inheriting these answers.
+     * Finding statuses are reset too: the container lives for the whole process.
      */
     fun signOut() {
         setBreachConsent(false)
+        exposure.reset()
         auth.signOut()
     }
 

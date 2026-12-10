@@ -230,7 +230,7 @@ fun SpectreSettingsScreen(container: SpectreContainer) {
             )
             Text(text = "Issuer: ${BuildConfig.CUMULUS_ISSUER}", color = InfinitumColors.Slate)
             Text(text = "Analytics: page views and sessions only (Amplitude, US region).", color = InfinitumColors.Slate)
-            OutlinedButton(onClick = { container.auth.signOut() }) { Text("Sign out") }
+            OutlinedButton(onClick = { container.signOut() }) { Text("Sign out") }
         }
     }
 }

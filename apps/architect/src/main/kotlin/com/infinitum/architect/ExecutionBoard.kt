@@ -55,14 +55,27 @@ class ExecutionBoard(
     items: List<WorkItem> = DemoPlan.items,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val projectsState = MutableStateFlow(projects)
-    private val itemsState = MutableStateFlow(items)
+    private val initialProjects = projects
+    private val initialItems = items
+    private val projectsState = MutableStateFlow(initialProjects)
+    private val itemsState = MutableStateFlow(initialItems)
     private val activityState = MutableStateFlow<List<BoardActivity>>(emptyList())
     private var nextId = 1000
 
     val projects: StateFlow<List<Project>> = projectsState.asStateFlow()
     val items: StateFlow<List<WorkItem>> = itemsState.asStateFlow()
     val activity: StateFlow<List<BoardActivity>> = activityState.asStateFlow()
+
+    /**
+     * Back to the board this one was built with: every move, added item, block and activity line
+     * is dropped. Called on sign-out so the next person on this device starts from a clean board.
+     */
+    fun reset() {
+        projectsState.value = initialProjects
+        itemsState.value = initialItems
+        activityState.value = emptyList()
+        nextId = 1000
+    }
 
     /** Moves an item to [target]. Returns [BoardResult.NoChange] when it is already there. */
     fun move(itemId: String, target: Stage): BoardResult {

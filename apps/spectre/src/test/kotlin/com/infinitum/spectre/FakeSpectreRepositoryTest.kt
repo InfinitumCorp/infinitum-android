@@ -59,4 +59,16 @@ class FakeSpectreRepositoryTest {
         val ids = FakeSpectreRepository().leads.value.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
     }
+
+    @Test
+    fun resetDropsAddedAndEditedLeads() {
+        val repo = FakeSpectreRepository()
+        val seeded = repo.leads.value
+        repo.add(Lead("x1", "New Person", "New Co", "new@example.com", Stage.New, 1_000))
+        repo.update(seeded.first().copy(note = "private"))
+
+        repo.reset()
+
+        assertEquals(seeded, repo.leads.value)
+    }
 }

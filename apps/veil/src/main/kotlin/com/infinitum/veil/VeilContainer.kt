@@ -19,6 +19,12 @@ class VeilContainer(context: Context) {
     /** In-memory only: history is not written to disk. */
     val history: VeilHistory = VeilHistory()
 
+    /** Signs out and forgets the browsing history, so the next person on this device never sees it. */
+    fun signOut() {
+        history.clear()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: VeilContainer? = null

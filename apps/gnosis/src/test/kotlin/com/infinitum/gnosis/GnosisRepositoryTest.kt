@@ -51,4 +51,16 @@ class GnosisRepositoryTest {
         repo.setStatus("f7", GnosisRules.nextStatus(resolved.status)) // Reopen
         assertTrue(GnosisRules.openQueue(repo.findings.value).any { it.id == "f7" })
     }
+
+    @Test
+    fun resetRestoresTheSeededStatuses() {
+        val repo = FakeGnosisRepository()
+        val seeded = repo.findings.value
+        repo.setStatus("f2", FindingStatus.Resolved)
+        repo.setStatus("f6", FindingStatus.Open)
+
+        repo.reset()
+
+        assertEquals(seeded, repo.findings.value)
+    }
 }
