@@ -43,6 +43,10 @@ fun MailScreen(mail: MailLibrary) {
     var showingSent by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
+    // Read once per composition: the Archive handler must not re-read openId, because a second
+    // tap delivered before recomposition would find it already cleared (openId!! crashed there).
+    val openMessage = openId?.let(mail::find)
+
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Mail")
         notice?.let {
@@ -61,13 +65,15 @@ fun MailScreen(mail: MailLibrary) {
                 sent = sent,
                 onBack = { showingSent = false },
             )
-            openId != null && mail.find(openId!!) != null -> MessageDetail(
-                message = mail.find(openId!!)!!,
+            openMessage != null -> MessageDetail(
+                message = openMessage,
                 onBack = { openId = null },
                 onArchive = {
-                    mail.archive(openId!!)
-                    notice = "Archived."
-                    openId = null
+                    if (openId == openMessage.id) {
+                        mail.archive(openMessage.id)
+                        notice = "Archived."
+                        openId = null
+                    }
                 },
             )
             else -> InboxList(
