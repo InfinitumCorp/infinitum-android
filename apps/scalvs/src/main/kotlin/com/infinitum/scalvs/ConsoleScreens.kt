@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.infinitum.core.ai.AiClient
 import com.infinitum.core.ai.ChatMessage
+import com.infinitum.core.ai.removeLatest
 import com.infinitum.core.ai.replyOrNull
 import com.infinitum.core.auth.AuthState
 import com.infinitum.core.designsystem.InfinitumColors
@@ -118,7 +119,7 @@ fun ConsoleScreen(assistant: AiClient) {
                                 transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
                             } else {
                                 // The assistant failed: take the instruction back so it can be sent again.
-                                transcript.remove(sent)
+                                transcript.removeLatest(sent)
                                 if (draft.isEmpty()) draft = text
                             }
                         } finally {

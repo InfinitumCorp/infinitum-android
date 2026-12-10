@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.infinitum.core.ai.AiClient
 import com.infinitum.core.ai.AiReply
 import com.infinitum.core.ai.ChatMessage
+import com.infinitum.core.ai.removeLatest
 import com.infinitum.core.auth.AuthState
 import com.infinitum.core.designsystem.InfinitumColors
 import com.infinitum.core.designsystem.InfinitumDivider
@@ -176,7 +177,7 @@ fun AssistantScreen(assistant: AiClient) {
                                 transcript += ChatMessage(ChatMessage.Role.ASSISTANT, reply.text)
                             } else {
                                 // The assistant failed: take the message back so it can be sent again.
-                                transcript.remove(sent)
+                                transcript.removeLatest(sent)
                                 if (draft.isEmpty()) draft = text
                             }
                         } finally {
