@@ -64,5 +64,8 @@ dependencies {
     implementation(project(":core:wallet"))
     implementation(project(":core:analytics"))
 
+    implementation(project(":core:persist"))
+
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

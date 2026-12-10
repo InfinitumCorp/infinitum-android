@@ -43,6 +43,12 @@ class MailLibrary(
         mutableSent.value = emptyList()
     }
 
+    /** Replaces the inbox and Sent list with a saved copy. */
+    fun restore(messages: List<MailMessage>, sent: List<SentMail>) {
+        mutableMessages.value = messages
+        mutableSent.value = sent
+    }
+
     /** Inbox: not archived, newest first. */
     fun inbox(): List<MailMessage> =
         messages.value.filterNot { it.archived }.sortedByDescending { it.receivedAt }

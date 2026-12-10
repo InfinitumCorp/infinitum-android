@@ -42,6 +42,12 @@ class DriveLibrary(
         idSequence = 0L
     }
 
+    /** Replaces the files and activity with a saved copy. */
+    fun restore(items: List<DriveItem>, activity: List<String>) {
+        mutableItems.value = items
+        mutableActivity.value = activity.take(MAX_ACTIVITY)
+    }
+
     fun childrenOf(parentId: String?): List<DriveItem> =
         items.value.filter { it.parentId == parentId }.sortedWith(
             compareBy<DriveItem> { !it.isFolder }.thenBy { it.name.lowercase() },

@@ -7,6 +7,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 
 /** Hand-wired dependency graph for CUMULUS. No DI framework, so the app stays small to audit. */
 class CumulusContainer(context: Context) {
@@ -27,13 +29,23 @@ class CumulusContainer(context: Context) {
 
     val mail: MailLibrary = MailLibrary()
 
+    /** Keeps files and mail across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { CumulusSnapshot.encode(drive, mail) },
+        restore = { CumulusSnapshot.restore(it, drive, mail) },
+        reset = {
+            drive.reset()
+            mail.reset()
+        },
+    ).apply { bind(auth.state, drive.items, drive.activity, mail.messages, mail.sent) }
+
     /**
-     * Signs out and drops every file change and sent mail made this session. The container lives
-     * for the whole process, so without this the next person to sign in on this device would see them.
+     * Signs out and deletes every file change and sent mail, saved or in memory, so the next person
+     * to sign in on this device does not see them.
      */
     fun signOut() {
-        drive.reset()
-        mail.reset()
+        saved.forget()
         auth.signOut()
     }
 
