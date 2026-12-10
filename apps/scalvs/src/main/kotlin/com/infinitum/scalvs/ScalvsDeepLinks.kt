@@ -25,8 +25,8 @@ object ScalvsDeepLinks {
      * Returns the tab a link opens, or null when the link should be ignored.
      *
      * Refused (null): a missing value, a different scheme, whitespace or control characters,
-     * embedded credentials (`user@host`), an unknown or empty host, the `callback` host, and
-     * the sign-in route.
+     * embedded credentials (`user@host`), an unknown or empty host, the `callback` host, the
+     * sign-in route, and any path after the host other than a single trailing slash.
      * Accepted: the scheme and host in any letter case, an optional trailing slash, a query
      * or fragment after the host (ignored).
      */
@@ -40,11 +40,10 @@ object ScalvsDeepLinks {
         val rest = uri.substring(prefix.length)
         if (rest.contains('@')) return null
 
-        val host = rest
-            .substringBefore('/')
-            .substringBefore('?')
-            .substringBefore('#')
-            .lowercase()
+        val authorityAndPath = rest.substringBefore('?').substringBefore('#')
+        val host = authorityAndPath.substringBefore('/').lowercase()
+        val path = authorityAndPath.substring(minOf(host.length, authorityAndPath.length))
+        if (path.isNotEmpty() && path != "/") return null
         return linkTargets[host]
     }
 }

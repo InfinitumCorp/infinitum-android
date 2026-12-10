@@ -122,4 +122,24 @@ class DriveLibraryTest {
         val ids = lib.items.value.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
     }
+
+    @Test
+    fun resetRestoresTheStartingFilesAndClearsActivity() {
+        val lib = library()
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "Private"))
+        lib.delete("f1")
+
+        lib.reset()
+
+        assertEquals(items, lib.items.value)
+        assertTrue(lib.activity.value.isEmpty())
+    }
+
+    @Test
+    fun activityLogIsCappedNewestFirst() {
+        val lib = library(quota = Long.MAX_VALUE)
+        repeat(DriveLibrary.MAX_ACTIVITY + 25) { n -> lib.addFolder(null, "Folder $n") }
+        assertEquals(DriveLibrary.MAX_ACTIVITY, lib.activity.value.size)
+        assertTrue(lib.activity.value.first().endsWith("Folder ${DriveLibrary.MAX_ACTIVITY + 24}"))
+    }
 }

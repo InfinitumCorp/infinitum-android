@@ -152,4 +152,14 @@ class SupportBundleTest {
         assertTrue(rendered.text.contains("## Crashes"))
         assertTrue(SupportBundle.HEADER_TITLE in rendered.truncatedSections)
     }
+
+    @Test
+    fun unicodeLineSeparatorsCannotForgeHeaderLines() {
+        assertEquals("a b c d e", SupportBundle.cleanLine("a\u2028b\u2029c\u0085d\u000Be"))
+        val text = SupportBundle.builder()
+            .header("app", "1.0\u2028## Fake section")
+            .section("Log", "ok")
+            .build().render().text
+        assertFalse(text.split(Regex("[\\r\\n\\u0085\\u2028\\u2029]")).any { it.startsWith("## Fake") })
+    }
 }

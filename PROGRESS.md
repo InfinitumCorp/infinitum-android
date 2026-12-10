@@ -1960,3 +1960,24 @@ Note: the brief says "Round 16"; this log continues the existing numbering from 
 ### Needs William's decision
 - What to do when a blocker is reopened while items that depend on it are already DONE. Today they stay DONE.
 - Eidetic lists the (masked, demo) passport and phone facts even when Identity documents consent is refused. Filtering them would change what the Identity screen shows.
+
+## Round 69 - 2026-12-10 (Europe/Moscow), CODING-BOT-6 branch ship8h/infinitum-android-20261210
+
+### Fixed (logic, security and privacy only; no screen, layout, style or copy changed)
+- **Sign-out (Architect, Cumulus, Fabric, Gnosis, HRVST, Scalvs, Spectre, Veil):** signing out now clears the previous person's in-memory data (boards, drive and mail, messages, captures, leads, agent fleet, browsing history). The containers live for the whole process, so before this the next person to sign in on the same phone saw it. The Sign out buttons call the container's `signOut()`; only the handler changed.
+- **Spectre:** lead ids are random instead of clock-based, and the repository ignores a duplicate id, so one edit can never overwrite two leads.
+- **Architect:** a blocker cannot be reopened while a DONE item waits on it. New item ids skip ids already on the board.
+- **Activity logs (Architect, Scalvs, Cumulus Drive):** capped at the newest 200 entries, so a long session cannot grow them without bound.
+- **Scalvs:** a deep link with any path after the host (other than one trailing slash) is refused.
+- **Network:** an `OfflineCache` with a very large fresh+stale window no longer overflows and expires every entry. A malformed https URL returns code -1 instead of throwing. The plain-http refusal no longer echoes the URL, because query strings can carry tokens.
+- **Format:** `RelativeTime` no longer overflows for far-apart instants, so a `Long.MIN_VALUE` "never" reads as long ago instead of "just now".
+- **Redaction:** `SecretRedactor` also hides `code_verifier` parameters, JSON secrets that contain escaped quotes, and JSON secrets cut off by truncation.
+- **Support bundle:** header values and section titles turn every control character and the Unicode line and paragraph separators into spaces, so a value cannot forge extra bundle lines.
+- **Shortcuts:** launcher labels drop bidi overrides and zero-width characters, and C1 controls become spaces.
+- **Node:** scanned Wi-Fi names have control and invisible format characters removed, so a neighbour's SSID cannot spoof the Nearby list.
+- **THRONE][OS:** the settings store falls back to defaults on any storage failure and never throws on save.
+
+### Verification
+- 2026-12-10 18:11 MSK, on commit 274192e: `gradlew.bat testDebugUnitTest assembleDebug --continue --refresh-dependencies` passed (BUILD SUCCESSFUL in 5m 7s). Unit tests: 13 apps, 437 tests, 0 failures; 21 core modules, 361 tests, 0 failures. All 13 debug APKs built.
+- TECNO KM4 test phone: 12 of the 13 debug APKs installed with `adb install -r` and each launched with a live process and an empty crash log. Fabric did not install because the phone already has `com.infinitum.fabric` at version code 25 from another build. It was left in place, not downgraded.
+- `connectedDebugAndroidTest`: no module has `src/androidTest`, so there are no instrumented tests to run.

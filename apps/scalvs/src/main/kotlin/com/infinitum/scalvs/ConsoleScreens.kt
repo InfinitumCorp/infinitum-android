@@ -157,7 +157,7 @@ fun ScalvsSettingsScreen(container: ScalvsContainer) {
         VerticalGap(8)
         InfinitumSecondaryButton(
             text = "Sign out",
-            onClick = { container.auth.signOut() },
+            onClick = { container.signOut() },
         )
     }
 }

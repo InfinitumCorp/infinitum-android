@@ -213,7 +213,7 @@ private fun NewLeadForm(repository: SpectreRepository, onDone: () -> Unit) {
     }
 }
 
-private fun newId(): String = "lead-" + System.currentTimeMillis().toString(36)
+private fun newId(): String = SpectreRules.newLeadId()
 
 @Composable
 fun SpectreSettingsScreen(container: SpectreContainer) {
@@ -230,7 +230,7 @@ fun SpectreSettingsScreen(container: SpectreContainer) {
             )
             Text(text = "Issuer: ${BuildConfig.CUMULUS_ISSUER}", color = InfinitumColors.Slate)
             Text(text = "Analytics: page views and sessions only (Amplitude, US region).", color = InfinitumColors.Slate)
-            OutlinedButton(onClick = { container.auth.signOut() }) { Text("Sign out") }
+            OutlinedButton(onClick = { container.signOut() }) { Text("Sign out") }
         }
     }
 }

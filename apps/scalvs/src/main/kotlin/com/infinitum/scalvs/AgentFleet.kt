@@ -48,6 +48,8 @@ class AgentFleet(
     initialApprovals: List<ApprovalRequest> = DemoWorkforce.approvals,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val startAgents = initialAgents
+    private val startApprovals = initialApprovals
     private val agentsState = MutableStateFlow(initialAgents)
     private val approvalsState = MutableStateFlow(initialApprovals)
     private val activityState = MutableStateFlow<List<ActivityEntry>>(emptyList())
@@ -58,6 +60,17 @@ class AgentFleet(
     val agents: StateFlow<List<Agent>> = agentsState.asStateFlow()
     val approvals: StateFlow<List<ApprovalRequest>> = approvalsState.asStateFlow()
     val activity: StateFlow<List<ActivityEntry>> = activityState.asStateFlow()
+
+    /**
+     * Back to the fleet this one was built with: every pause, decision, new request and activity
+     * line is dropped. Called on sign-out so the next person on this device starts clean.
+     */
+    fun reset() {
+        agentsState.value = startAgents
+        approvalsState.value = startApprovals
+        activityState.value = emptyList()
+        pausedBeforeApproval.clear()
+    }
 
     /**
      * Pauses ([paused] = true) or resumes ([paused] = false) an agent.
@@ -110,7 +123,13 @@ class AgentFleet(
     }
 
     private fun log(agentId: String?, message: String) {
-        activityState.value = listOf(ActivityEntry(clock(), agentId, message)) + activityState.value
+        activityState.value = (listOf(ActivityEntry(clock(), agentId, message)) + activityState.value)
+            .take(MAX_ACTIVITY)
+    }
+
+    companion object {
+        /** Newest entries kept in the activity log, so a long session cannot grow it without bound. */
+        const val MAX_ACTIVITY = 200
     }
 }
 

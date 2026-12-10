@@ -128,4 +128,17 @@ class MailLibraryTest {
         assertTrue(result is MailResult.Rejected)
         assertTrue(lib.sent.value.isEmpty())
     }
+
+    @Test
+    fun resetRestoresTheInboxAndForgetsSentMail() {
+        val lib = library()
+        lib.markRead("old")
+        lib.archive("new")
+        assertEquals(MailResult.Ok, lib.send("someone@example.com", "Hi", "Private"))
+
+        lib.reset()
+
+        assertEquals(messages, lib.messages.value)
+        assertTrue(lib.sent.value.isEmpty())
+    }
 }

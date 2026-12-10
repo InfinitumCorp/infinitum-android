@@ -29,6 +29,15 @@ class ScalvsContainer(context: Context) {
 
     val assistant: AiClient = FakeAiClient(latencyMillis = 400L)
 
+    /**
+     * Signs out and resets the fleet. The container lives for the whole process, so without this
+     * the next person to sign in on this device would see the last person's decisions and activity.
+     */
+    fun signOut() {
+        fleet.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: ScalvsContainer? = null

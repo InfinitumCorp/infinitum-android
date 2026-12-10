@@ -55,14 +55,27 @@ class ExecutionBoard(
     items: List<WorkItem> = DemoPlan.items,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val projectsState = MutableStateFlow(projects)
-    private val itemsState = MutableStateFlow(items)
+    private val initialProjects = projects
+    private val initialItems = items
+    private val projectsState = MutableStateFlow(initialProjects)
+    private val itemsState = MutableStateFlow(initialItems)
     private val activityState = MutableStateFlow<List<BoardActivity>>(emptyList())
     private var nextId = 1000
 
     val projects: StateFlow<List<Project>> = projectsState.asStateFlow()
     val items: StateFlow<List<WorkItem>> = itemsState.asStateFlow()
     val activity: StateFlow<List<BoardActivity>> = activityState.asStateFlow()
+
+    /**
+     * Back to the board this one was built with: every move, added item, block and activity line
+     * is dropped. Called on sign-out so the next person on this device starts from a clean board.
+     */
+    fun reset() {
+        projectsState.value = initialProjects
+        itemsState.value = initialItems
+        activityState.value = emptyList()
+        nextId = 1000
+    }
 
     /** Moves an item to [target]. Returns [BoardResult.NoChange] when it is already there. */
     fun move(itemId: String, target: Stage): BoardResult {
@@ -72,6 +85,14 @@ class ExecutionBoard(
             val open = openBlockers(item)
             if (open.isNotEmpty()) {
                 return BoardResult.Rejected("Blocked by ${open.joinToString { it.title }}")
+            }
+        }
+        // Reopening an item that a DONE item waits on would leave that item done with an open
+        // blocker, the same state block() refuses. Reopen the done dependants first.
+        if (item.stage == Stage.DONE) {
+            val doneDependants = itemsState.value.filter { itemId in it.blockedBy && it.stage == Stage.DONE }
+            if (doneDependants.isNotEmpty()) {
+                return BoardResult.Rejected("Done items wait on it: ${doneDependants.joinToString { it.title }}")
             }
         }
         replace(item.copy(stage = target))
@@ -91,7 +112,10 @@ class ExecutionBoard(
         val clean = title.trim()
         if (clean.isEmpty()) return null
         if (projectsState.value.none { it.id == projectId }) return null
-        val item = WorkItem(id = "w${nextId++}", projectId = projectId, title = clean)
+        // Skip ids already on the board (seeded or injected items), so a new item never shares an id.
+        var id: String
+        do { id = "w${nextId++}" } while (find(id) != null)
+        val item = WorkItem(id = id, projectId = projectId, title = clean)
         itemsState.value = itemsState.value + item
         log("Added \"$clean\"")
         return item
@@ -174,7 +198,12 @@ class ExecutionBoard(
     }
 
     private fun log(message: String) {
-        activityState.value = listOf(BoardActivity(clock(), message)) + activityState.value
+        activityState.value = (listOf(BoardActivity(clock(), message)) + activityState.value).take(MAX_ACTIVITY)
+    }
+
+    companion object {
+        /** Newest activity lines kept; older ones are dropped so a long session cannot grow memory without bound. */
+        const val MAX_ACTIVITY = 200
     }
 
     private fun Stage.label(): String = when (this) {

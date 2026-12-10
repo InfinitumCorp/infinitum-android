@@ -29,6 +29,15 @@ class FirmWalletContainer(context: Context) {
 
     val watchlist: TokenWatchlist = TokenWatchlist(listOf("ETH", "USDC", "SOL"))
 
+    /**
+     * Signs out and resets the watchlist: the container lives for the whole process, so the next
+     * person to sign in on this device would otherwise see the last person's tokens.
+     */
+    fun signOut() {
+        watchlist.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: FirmWalletContainer? = null

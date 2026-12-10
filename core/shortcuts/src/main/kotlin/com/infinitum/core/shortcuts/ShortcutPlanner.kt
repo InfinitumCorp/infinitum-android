@@ -80,12 +80,18 @@ object ShortcutPlanner {
         return AppShortcut(id, shortLabel, longLabel, link, shortcut.rank)
     }
 
-    /** Strips control characters, collapses spaces, trims and caps the length. Blank becomes null. */
+    /**
+     * Turns control characters (C0, DEL and C1) into spaces and drops invisible format characters
+     * (bidi overrides, zero-width), so a launcher label cannot render reversed or hide text.
+     * Then collapses spaces, trims and caps the length. Blank becomes null.
+     */
     internal fun cleanLabel(raw: String, max: Int): String? {
         val stripped = buildString {
             raw.forEach { ch ->
                 when {
-                    ch.code < 0x20 || ch.code == 0x7f -> append(' ')
+                    ch.isISOControl() -> append(' ')
+                    // U+200D (zero-width joiner) is kept: it glues multi-part emoji together.
+                    Character.getType(ch) == Character.FORMAT.toInt() && ch != '\u200D' -> Unit
                     else -> append(ch)
                 }
             }

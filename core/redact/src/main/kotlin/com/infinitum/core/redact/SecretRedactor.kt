@@ -12,12 +12,17 @@ package com.infinitum.core.redact
 object SecretRedactor {
 
     private val SECRET_PARAM = Regex(
-        "(?i)(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code)=([^&\\s,;]+)",
+        "(?i)(access_token|refresh_token|id_token|client_secret|code_verifier|password|passwd|api[_-]?key|secret|token|code)=([^&\\s,;]+)",
     )
 
-    /** JSON-style `"access_token": "value"` pairs, e.g. a token endpoint body echoed in an exception. */
+    /**
+     * JSON-style `"access_token": "value"` pairs, e.g. a token endpoint body echoed in an exception.
+     * The value may contain escaped quotes (`\"`), so the whole string literal is consumed instead of
+     * stopping at the first escaped quote and leaking the rest of the secret. A value cut off by
+     * truncation (no closing quote) is redacted up to the end of the text.
+     */
     private val SECRET_JSON = Regex(
-        "(?i)\"(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code|code_verifier)\"\\s*:\\s*\"[^\"]*\"",
+        "(?i)\"(access_token|refresh_token|id_token|client_secret|password|passwd|api[_-]?key|secret|token|code|code_verifier)\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*(?:\"|$)",
     )
 
     /** `Authorization: Bearer <token>` or `Basic <credentials>` header values. */

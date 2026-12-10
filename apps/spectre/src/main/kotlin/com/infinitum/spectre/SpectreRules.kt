@@ -1,6 +1,7 @@
 package com.infinitum.spectre
 
 import java.util.Locale
+import java.util.UUID
 
 /** Pipeline stages in order. Won and Lost are closed; the rest are open. */
 enum class Stage(val label: String, val open: Boolean) {
@@ -191,6 +192,12 @@ object SpectreRules {
 
     /** Count of leads still in an open stage. Won and Lost leads are not counted. */
     fun openLeadCount(leads: List<Lead>): Int = leads.count { it.stage.open }
+
+    /**
+     * A fresh lead id. Random rather than clock-based, so two leads saved in the same millisecond
+     * (double tap, fast entry) never share an id and an update to one can never overwrite the other.
+     */
+    fun newLeadId(): String = "lead-" + UUID.randomUUID().toString()
 
     /** Stable display order: pipeline stage first, then name. */
     fun sortForDisplay(leads: List<Lead>): List<Lead> =

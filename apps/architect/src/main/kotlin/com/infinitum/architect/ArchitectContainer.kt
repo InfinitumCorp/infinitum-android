@@ -25,6 +25,15 @@ class ArchitectContainer(context: Context) {
 
     val board: ExecutionBoard = ExecutionBoard()
 
+    /**
+     * Signs out and resets the board. The container lives for the whole process, so without this
+     * the next person to sign in on this device would see the last person's moves and activity.
+     */
+    fun signOut() {
+        board.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: ArchitectContainer? = null

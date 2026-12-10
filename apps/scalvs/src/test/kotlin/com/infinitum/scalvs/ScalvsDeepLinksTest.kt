@@ -69,4 +69,12 @@ class ScalvsDeepLinksTest {
         assertNull(ScalvsDeepLinks.resolve("com.infinitum.scalvs://user@agents"))
         assertNull(ScalvsDeepLinks.resolve("com.infinitum.scalvs://evil.com@approvals"))
     }
+
+    @Test
+    fun refusesAnyPathBeyondATrailingSlash() {
+        assertNull(ScalvsDeepLinks.resolve("com.infinitum.scalvs://approvals/appr-1"))
+        assertNull(ScalvsDeepLinks.resolve("com.infinitum.scalvs://agents//"))
+        assertNull(ScalvsDeepLinks.resolve("com.infinitum.scalvs://agents/../settings"))
+        assertEquals(Route.Agents, ScalvsDeepLinks.resolve("com.infinitum.scalvs://agents/?x=1"))
+    }
 }

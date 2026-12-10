@@ -14,15 +14,20 @@ class ThroneSettingsStore(context: Context) {
             hiddenTileIds = prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty().toSet(),
             vpnPreferred = prefs.getBoolean(KEY_VPN, false),
         )
-    } catch (_: ClassCastException) {
+    } catch (_: RuntimeException) {
+        // ClassCastException for a wrong-typed value, or any other storage failure.
         ThroneSettings(hiddenTileIds = emptySet(), vpnPreferred = false)
     }
 
     fun save(settings: ThroneSettings) {
-        prefs.edit()
-            .putStringSet(KEY_HIDDEN, settings.hiddenTileIds.toSet())
-            .putBoolean(KEY_VPN, settings.vpnPreferred)
-            .apply()
+        try {
+            prefs.edit()
+                .putStringSet(KEY_HIDDEN, settings.hiddenTileIds.toSet())
+                .putBoolean(KEY_VPN, settings.vpnPreferred)
+                .apply()
+        } catch (_: RuntimeException) {
+            // Storage is unavailable: the settings still hold for this process, like the other apps' stores.
+        }
     }
 
     private companion object {

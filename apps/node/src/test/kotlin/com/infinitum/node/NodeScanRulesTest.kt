@@ -58,4 +58,19 @@ class NodeScanRulesTest {
         assertEquals(setOf("A", "B"), networks.map { it.name }.toSet())
         assertEquals(listOf("A", "B"), NodeRules.strongestFirst(networks).map { it.name })
     }
+
+    @Test
+    fun spoofingCharactersAreStrippedFromNetworkNames() {
+        val networks = WifiScanRules.toNetworks(
+            listOf(
+                scan("Cafe\u202EiFw", level = -60),
+                scan("Ca\u200Bfe", level = -40),
+                scan("Cafe", level = -70),
+                scan("\u200B\u202E", level = -30),
+                scan("Lob\nby", level = -55),
+            ),
+        )
+        assertEquals(listOf("CafeiFw", "Cafe", "Lobby"), networks.map { it.name })
+        assertEquals(-40, networks.first { it.name == "Cafe" }.signalDbm)
+    }
 }

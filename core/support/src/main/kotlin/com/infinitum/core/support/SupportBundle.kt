@@ -118,9 +118,17 @@ class SupportBundle private constructor(
 
         fun builder(): Builder = Builder()
 
-        /** Single-line values: newlines and carriage returns become spaces so headers stay one line. */
+        /**
+         * Single-line values: every control character (CR, LF, tab, NEL, other C0/C1) and the
+         * Unicode line/paragraph separators become spaces, so a header or title cannot forge
+         * extra lines in the bundle.
+         */
         internal fun cleanLine(value: String): String =
-            value.replace('\r', ' ').replace('\n', ' ').trim()
+            buildString(value.length) {
+                for (c in value) {
+                    append(if (c.isISOControl() || c == '\u2028' || c == '\u2029') ' ' else c)
+                }
+            }.trim()
 
         private fun StringBuilder.toByteSize(): Int = toString().toByteArray(Charsets.UTF_8).size
 

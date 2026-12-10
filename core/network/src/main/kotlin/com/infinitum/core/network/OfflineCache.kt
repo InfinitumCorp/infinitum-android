@@ -24,6 +24,11 @@ class OfflineCache<K, V>(
 
     private class Entry<V>(val value: V, val storedAt: Long)
 
+    // fresh + stale, saturated so a "keep forever" window (Long.MAX_VALUE) cannot overflow to negative
+    // and make every entry look expired.
+    private val expiresAfterMillis: Long =
+        if (staleMillis > Long.MAX_VALUE - freshMillis) Long.MAX_VALUE else freshMillis + staleMillis
+
     sealed class Lookup<out V> {
         data class Fresh<V>(val value: V) : Lookup<V>()
         data class Stale<V>(val value: V) : Lookup<V>()
@@ -52,7 +57,7 @@ class OfflineCache<K, V>(
                 Lookup.Fresh(entry.value)
             }
             age <= freshMillis -> Lookup.Fresh(entry.value)
-            age <= freshMillis + staleMillis -> Lookup.Stale(entry.value)
+            age <= expiresAfterMillis -> Lookup.Stale(entry.value)
             else -> {
                 entries.remove(key)
                 Lookup.Missing
@@ -76,7 +81,7 @@ class OfflineCache<K, V>(
         var removed = 0
         while (iterator.hasNext()) {
             val age = now - iterator.next().value.storedAt
-            if (age > freshMillis + staleMillis) {
+            if (age > expiresAfterMillis) {
                 iterator.remove()
                 removed++
             }

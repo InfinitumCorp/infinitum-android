@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -295,6 +296,8 @@ class CumulusIdAuth(
                 return true
             } catch (e: ActivityNotFoundException) {
                 // No Custom Tabs provider; try a plain browser below.
+            } catch (e: SecurityException) {
+                // A provider that is not exported to us (seen on some OEM builds); try a plain browser.
             }
             return try {
                 val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -302,6 +305,8 @@ class CumulusIdAuth(
                 context.startActivity(view)
                 true
             } catch (e: ActivityNotFoundException) {
+                false
+            } catch (e: SecurityException) {
                 false
             }
         }
@@ -336,7 +341,13 @@ class HttpTokenExchanger(private val http: HttpClient) : TokenExchanger {
          * A token_type other than Bearer is refused, since the apps only send Bearer tokens.
          */
         fun parseTokenResponse(body: String): TokenResult {
-            val json = JSONObject(body)
+            // JSONException messages quote the offending text, and the failure reason is shown on the
+            // sign-in screen; a fixed message keeps whatever the server sent off the screen.
+            val json = try {
+                JSONObject(body)
+            } catch (_: JSONException) {
+                throw IllegalStateException("token response is not valid JSON")
+            }
             val accessToken = (json.opt("access_token") as? String)?.takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("token response has no access_token")
             val tokenType = json.opt("token_type") as? String

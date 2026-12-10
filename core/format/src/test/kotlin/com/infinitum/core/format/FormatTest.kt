@@ -56,6 +56,13 @@ class ByteSizeFormatTest {
 
 class RelativeTimeTest {
 
+    @Test
+    fun farApartInstantsDoNotOverflowIntoTheWrongBucket() {
+        assertEquals("over a month ago", RelativeTime.describe(1_700_000_000_000L, Long.MIN_VALUE))
+        assertEquals("just now", RelativeTime.describe(Long.MIN_VALUE, 1_700_000_000_000L))
+        assertEquals("over a month ago", RelativeTime.describe(Long.MAX_VALUE, -1L))
+    }
+
     private val now = 1_000_000_000L
     private val minute = 60_000L
     private val hour = 60 * minute

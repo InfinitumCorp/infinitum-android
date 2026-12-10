@@ -25,6 +25,15 @@ class FabricContainer(context: Context) {
 
     val conversations: FabricRepository = FakeFabricRepository()
 
+    /**
+     * Signs out and drops every message sent this session. The container lives for the whole
+     * process, so without this the next person to sign in on this device would read them.
+     */
+    fun signOut() {
+        conversations.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: FabricContainer? = null
@@ -47,11 +56,21 @@ class FabricContainer(context: Context) {
 interface FabricRepository {
     fun conversations(): List<Conversation>
     fun send(conversationId: String, draft: String, nowMillis: Long): Conversation?
+
+    /** Back to the starting conversations. Called on sign-out. */
+    fun reset()
 }
 
 class FakeFabricRepository : FabricRepository {
 
-    private val store: MutableList<Conversation> = mutableListOf(
+    private val store: MutableList<Conversation> = demoConversations()
+
+    override fun reset() {
+        store.clear()
+        store.addAll(demoConversations())
+    }
+
+    private fun demoConversations(): MutableList<Conversation> = mutableListOf(
         Conversation(
             id = "team",
             title = "Product team",

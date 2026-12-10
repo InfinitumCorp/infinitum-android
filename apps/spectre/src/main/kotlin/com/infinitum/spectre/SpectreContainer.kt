@@ -25,6 +25,15 @@ class SpectreContainer(context: Context) {
 
     val crm: SpectreRepository = FakeSpectreRepository()
 
+    /**
+     * Signs out and drops every lead added or edited this session. The container lives for the
+     * whole process, so without this the next person to sign in on this device would see them.
+     */
+    fun signOut() {
+        crm.reset()
+        auth.signOut()
+    }
+
     companion object {
         @Volatile
         private var instance: SpectreContainer? = null

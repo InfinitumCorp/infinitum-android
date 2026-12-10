@@ -214,4 +214,65 @@ class ExecutionBoardTest {
         assertEquals(Stage.DONE, b.stageOf("c"))
         assertTrue(b.items.value.first { it.id == "c" }.blockedBy.isEmpty())
     }
+
+    @Test
+    fun reopeningABlockerOfADoneItemIsRefused() {
+        val b = board()
+        assertEquals(BoardResult.Ok, b.move("a", Stage.DONE))
+        assertEquals(BoardResult.Ok, b.move("b", Stage.DONE))
+        val result = b.move("a", Stage.REVIEW)
+        assertTrue(result is BoardResult.Rejected)
+        assertTrue((result as BoardResult.Rejected).reason.contains("Beta"))
+        assertEquals(Stage.DONE, b.stageOf("a"))
+    }
+
+    @Test
+    fun blockerCanBeReopenedOnceItsDoneDependantIsReopened() {
+        val b = board()
+        b.move("a", Stage.DONE)
+        b.move("b", Stage.DONE)
+        assertEquals(BoardResult.Ok, b.move("b", Stage.REVIEW))
+        assertEquals(BoardResult.Ok, b.move("a", Stage.IN_PROGRESS))
+        assertEquals(Stage.IN_PROGRESS, b.stageOf("a"))
+    }
+
+    @Test
+    fun reopeningADoneItemWithOnlyOpenDependantsIsAllowed() {
+        val b = board()
+        b.move("a", Stage.DONE)
+        assertEquals(BoardResult.Ok, b.move("a", Stage.BACKLOG))
+    }
+
+    @Test
+    fun addItemNeverReusesAnExistingId() {
+        val b = ExecutionBoard(projects, items + WorkItem("w1000", "p", "Seeded", Stage.BACKLOG)) { 1L }
+        val added = b.addItem("p", "New")!!
+        assertTrue(added.id != "w1000")
+        val ids = b.items.value.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun activityLogIsCapped() {
+        val b = board()
+        repeat(ExecutionBoard.MAX_ACTIVITY + 50) { b.addItem("p", "Item $it") }
+        assertEquals(ExecutionBoard.MAX_ACTIVITY, b.activity.value.size)
+        assertEquals("Added \"Item ${ExecutionBoard.MAX_ACTIVITY + 49}\"", b.activity.value.first().message)
+    }
+
+    @Test
+    fun resetRestoresTheStartingBoardAndClearsActivity() {
+        val b = board()
+        b.advance("a")
+        val added = b.addItem("p", "Private task")
+        b.removeItem("c")
+
+        b.reset()
+
+        assertEquals(items, b.items.value)
+        assertEquals(projects, b.projects.value)
+        assertTrue(b.activity.value.isEmpty())
+        // Id numbering restarts, so the first new item gets the same id as before the reset.
+        assertEquals(added?.id, b.addItem("p", "Next")?.id)
+    }
 }

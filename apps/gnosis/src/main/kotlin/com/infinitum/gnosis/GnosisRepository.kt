@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.update
 interface GnosisRepository {
     val findings: StateFlow<List<Finding>>
     fun setStatus(id: String, status: FindingStatus)
+
+    /** Drops every status change made this session. Called on sign-out. */
+    fun reset()
 }
 
 /** Where the breach-lookup consent answer is kept between launches. */
@@ -53,7 +56,20 @@ class SharedPrefsBreachConsentStore(context: Context) : BreachConsentStore {
 /** Demo findings only. No scanner or breach index is connected in this build. */
 class FakeGnosisRepository : GnosisRepository {
 
-    private val store = MutableStateFlow(
+    private val store = MutableStateFlow(demoFindings())
+
+    override val findings: StateFlow<List<Finding>> = store
+
+    override fun setStatus(id: String, status: FindingStatus) {
+        store.update { list -> list.map { if (it.id == id) it.copy(status = status) else it } }
+    }
+
+    /** Back to the demo set, so the next person on this device never sees the last person's progress. */
+    override fun reset() {
+        store.value = demoFindings()
+    }
+
+    private fun demoFindings(): List<Finding> =
         listOf(
             Finding(
                 id = "f1",
@@ -111,12 +127,5 @@ class FakeGnosisRepository : GnosisRepository {
                 status = FindingStatus.Resolved,
                 advice = "Store recovery codes offline, not in a plain-text note.",
             ),
-        ),
-    )
-
-    override val findings: StateFlow<List<Finding>> = store
-
-    override fun setStatus(id: String, status: FindingStatus) {
-        store.update { list -> list.map { if (it.id == id) it.copy(status = status) else it } }
-    }
+        )
 }
