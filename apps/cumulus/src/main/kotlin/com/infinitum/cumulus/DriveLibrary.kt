@@ -139,12 +139,14 @@ class DriveLibrary(
         return result
     }
 
+    /** Newest first, capped at [MAX_ACTIVITY] entries so a long session cannot grow the log without bound. */
     private fun log(message: String) {
-        mutableActivity.value = listOf("${now()} · $message") + mutableActivity.value
+        mutableActivity.value = (listOf("${now()} · $message") + mutableActivity.value).take(MAX_ACTIVITY)
     }
 
     companion object {
         const val MAX_NAME_LENGTH = 120
+        const val MAX_ACTIVITY = 200
     }
 }
 

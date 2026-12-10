@@ -134,4 +134,12 @@ class DriveLibraryTest {
         assertEquals(items, lib.items.value)
         assertTrue(lib.activity.value.isEmpty())
     }
+
+    @Test
+    fun activityLogIsCappedNewestFirst() {
+        val lib = library(quota = Long.MAX_VALUE)
+        repeat(DriveLibrary.MAX_ACTIVITY + 25) { n -> lib.addFolder(null, "Folder $n") }
+        assertEquals(DriveLibrary.MAX_ACTIVITY, lib.activity.value.size)
+        assertTrue(lib.activity.value.first().endsWith("Folder ${DriveLibrary.MAX_ACTIVITY + 24}"))
+    }
 }
