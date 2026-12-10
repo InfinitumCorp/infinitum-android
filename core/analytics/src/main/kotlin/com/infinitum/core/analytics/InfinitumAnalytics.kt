@@ -28,11 +28,31 @@ object NoOpAnalytics : InfinitumAnalytics {
 class AmplitudeAnalytics private constructor(private val amplitude: Amplitude) : InfinitumAnalytics {
 
     override fun pageView(page: String) {
-        amplitude.track(EVENT_PAGE_VIEW, mapOf("page" to page))
+        amplitude.track(EVENT_PAGE_VIEW, mapOf("page" to safePageName(page)))
     }
 
     companion object {
         const val EVENT_PAGE_VIEW = "Page Viewed"
+
+        /** Sent instead of a page name that does not look like a static route. */
+        const val OTHER_PAGE = "other"
+
+        private const val MAX_PAGE_CHARS = 64
+
+        /** Route templates such as `home` or `detail/{id}`: no '@', spaces, digits-only ids or queries. */
+        private val PAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_./{}-]*")
+
+        /**
+         * Page names go to a third party, so only static route names are sent. Anything that
+         * could carry user data (an e-mail, a query string, a long or numeric segment) becomes
+         * [OTHER_PAGE]. Navigation routes are templates, so real routes pass unchanged.
+         */
+        fun safePageName(page: String): String {
+            if (page.length > MAX_PAGE_CHARS || !PAGE_NAME.matches(page)) return OTHER_PAGE
+            // A segment with a run of digits is likely an id filled into the route.
+            if (page.split('/').any { segment -> segment.count(Char::isDigit) >= 4 }) return OTHER_PAGE
+            return page
+        }
 
         /** Returns [NoOpAnalytics] when the key is blank, otherwise an Amplitude client. */
         fun create(context: Context, apiKey: String): InfinitumAnalytics {
