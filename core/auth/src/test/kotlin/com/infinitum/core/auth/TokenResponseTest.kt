@@ -26,6 +26,12 @@ class TokenResponseTest {
     }
 
     @Test
+    fun malformedBodyIsRefusedWithoutEchoingIt() {
+        val e = assertThrows(IllegalStateException::class.java) { parse("<html>secret-ish-body</html>") }
+        assertEquals("token response is not valid JSON", e.message)
+    }
+
+    @Test
     fun nullIdTokenIsAbsent() {
         assertNull(parse("""{"access_token":"at","id_token":null}""").idToken)
         assertNull(parse("""{"access_token":"at"}""").idToken)
