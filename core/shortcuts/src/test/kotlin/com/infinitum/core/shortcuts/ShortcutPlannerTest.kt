@@ -151,4 +151,10 @@ class ShortcutPlannerTest {
         val label = ShortcutPlanner.cleanLabel("abcdefghi😀", ShortcutPlanner.MAX_SHORT_LABEL)
         assertEquals("abcdefghi", label)
     }
+
+    @Test
+    fun cleanLabelDropsBidiAndZeroWidthAndTreatsC1AsSpace() {
+        assertEquals("Inbox", ShortcutPlanner.cleanLabel("\u202EIn\u200Bbox\u2066", 10))
+        assertEquals("New note", ShortcutPlanner.cleanLabel("New\u0085note", 10))
+    }
 }
