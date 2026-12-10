@@ -30,12 +30,20 @@ object WifiScanRules {
     }
 
     /**
+     * Any neighbour chooses their own network name, so control and invisible format characters
+     * (bidi overrides that make a name read backwards, zero-width spaces that make two names look
+     * alike) are removed before the name is shown or used to group access points. Trimmed after.
+     */
+    fun cleanSsid(raw: String): String =
+        raw.filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.trim()
+
+    /**
      * Hidden and blank names are dropped. Access points that share a name are shown once, with the
      * strongest signal (and that access point's band and security).
      */
     fun toNetworks(raw: List<RawScan>): List<CommunityNetwork> =
         raw.mapNotNull { scan ->
-            val name = scan.ssid?.trim()
+            val name = scan.ssid?.let(::cleanSsid)
             if (name.isNullOrEmpty() || name == UNKNOWN_SSID) null else name to scan
         }
             .groupBy({ it.first }, { it.second })
