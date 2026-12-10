@@ -31,8 +31,8 @@ class AndroidWifiScanSource(context: Context) : WifiScanSource {
         val manager = wifi ?: return emptyList()
         if (!manager.isWifiEnabled) return emptyList()
         manager.startScan()
-        return manager.scanResults.map {
-            RawScan(ssid = it.SSID, frequencyMhz = it.frequency, level = it.level, capabilities = it.capabilities)
+        return manager.scanResults.orEmpty().map {
+            RawScan(ssid = it.SSID, frequencyMhz = it.frequency, level = it.level, capabilities = it.capabilities.orEmpty())
         }
     }
 }
@@ -57,7 +57,9 @@ class WifiNodeRepository(
         } else {
             try {
                 WifiScanRules.toNetworks(scanner.scan())
-            } catch (_: SecurityException) {
+            } catch (_: RuntimeException) {
+                // SecurityException when a permission is missing; some vendor WifiManager builds
+                // also throw IllegalStateException or NPE while the radio is switching. Never crash.
                 emptyList()
             }
         }

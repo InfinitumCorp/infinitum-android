@@ -54,6 +54,13 @@ class WifiNodeRepositoryTest {
     }
 
     @Test
+    fun anyRuntimeExceptionFromScannerGivesEmptyList() {
+        val repo = repo(CountingScanner { throw IllegalStateException("radio busy") }, mayScan = true)
+        repo.rescan()
+        assertTrue(repo.networks.value.isEmpty())
+    }
+
+    @Test
     fun withdrawingConsentClearsTheLastScan() {
         var allowed = true
         val scanner = CountingScanner { listOf(RawScan("Cafe", 2412, -60, "[ESS]")) }
