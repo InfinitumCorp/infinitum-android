@@ -110,7 +110,13 @@ class AgentFleet(
     }
 
     private fun log(agentId: String?, message: String) {
-        activityState.value = listOf(ActivityEntry(clock(), agentId, message)) + activityState.value
+        activityState.value = (listOf(ActivityEntry(clock(), agentId, message)) + activityState.value)
+            .take(MAX_ACTIVITY)
+    }
+
+    companion object {
+        /** Newest entries kept in the activity log, so a long session cannot grow it without bound. */
+        const val MAX_ACTIVITY = 200
     }
 }
 

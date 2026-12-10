@@ -116,4 +116,17 @@ class AgentFleetTest {
         assertTrue(f.decide("r10", ApprovalDecision.APPROVED))
         assertEquals(AgentStatus.RUNNING, f.statusOf("a"))
     }
+
+    @Test
+    fun activityLogKeepsOnlyTheNewestEntries() {
+        val f = fleet()
+        repeat(AgentFleet.MAX_ACTIVITY + 51) { i ->
+            assertTrue(f.setPaused("a", paused = i % 2 == 0))
+        }
+        val log = f.activity.value
+        assertEquals(AgentFleet.MAX_ACTIVITY, log.size)
+        // 251 changes: the newest (#250) is a pause, the oldest kept (#51) is a resume.
+        assertEquals("Paused by operator", log.first().message)
+        assertEquals("Resumed by operator", log.last().message)
+    }
 }
