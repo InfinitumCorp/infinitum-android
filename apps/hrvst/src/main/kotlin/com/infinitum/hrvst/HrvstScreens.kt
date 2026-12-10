@@ -82,8 +82,9 @@ fun HrvstConsentScreen(controller: HrvstConsentController) {
 
 /** Review queue for captures. Reads only the repository; nothing is uploaded from here. */
 @Composable
-fun ReviewScreen(repository: CaptureRepository) {
+fun ReviewScreen(repository: CaptureRepository, consent: HrvstConsentController) {
     val captures by repository.captures.collectAsState()
+    val answers by consent.answers.collectAsState()
     var filter by remember { mutableStateOf(ReviewFilter.All) }
     val visible = HrvstRules.visible(captures, filter)
     val counts = HrvstRules.counts(captures)
@@ -112,10 +113,8 @@ fun ReviewScreen(repository: CaptureRepository) {
             items(visible, key = { it.id }) { capture ->
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text(text = capture.title, color = InfinitumColors.Ink)
-                    val duration = HrvstRules.formatDuration(capture.durationSeconds)
                     Text(
-                        text = listOfNotNull(capture.kind.label, capture.capturedAt, duration.ifBlank { null }, capture.place)
-                            .joinToString(" · "),
+                        text = HrvstRules.detailLine(capture, answers),
                         color = InfinitumColors.Slate,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -102,7 +102,7 @@ private fun HrvstNavHost(
             HrvstConsentScreen(controller = container.consent)
         }
         composable(HrvstRoute.Review.path) {
-            ReviewScreen(repository = container.captures)
+            ReviewScreen(repository = container.captures, consent = container.consent)
         }
         composable(HrvstRoute.Capture.path) {
             CaptureScreen(
