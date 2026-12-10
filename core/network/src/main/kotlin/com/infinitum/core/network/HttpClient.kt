@@ -36,7 +36,12 @@ class HttpUrlConnectionClient(
     override suspend fun postForm(url: String, form: Map<String, String>): HttpResponse =
         withContext(Dispatchers.IO) {
             val body = form.entries.joinToString("&") { (k, v) -> "${encode(k)}=${encode(v)}" }
-            open(url).run {
+            val connection = try {
+                open(url)
+            } catch (e: IOException) {
+                return@withContext networkError(e)
+            }
+            connection.run {
                 requestMethod = "POST"
                 doOutput = true
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
@@ -55,7 +60,12 @@ class HttpUrlConnectionClient(
 
     override suspend fun get(url: String, bearerToken: String?): HttpResponse =
         withContext(Dispatchers.IO) {
-            open(url).run {
+            val connection = try {
+                open(url)
+            } catch (e: IOException) {
+                return@withContext networkError(e)
+            }
+            connection.run {
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/json")
                 if (bearerToken != null) setRequestProperty("Authorization", "Bearer $bearerToken")
@@ -63,8 +73,10 @@ class HttpUrlConnectionClient(
             }
         }
 
+    /** Opens a connection. A malformed URL comes back as an [IOException] (MalformedURLException). */
     private fun open(url: String): HttpURLConnection {
-        require(url.startsWith("https://")) { "Only https endpoints are allowed: $url" }
+        // The message names the scheme only: a full URL can carry tokens in its query string.
+        require(url.startsWith("https://")) { "Only https endpoints are allowed (got ${if (':' in url) url.substringBefore(':') else "no scheme"})" }
         return (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = timeoutMillis
             readTimeout = timeoutMillis

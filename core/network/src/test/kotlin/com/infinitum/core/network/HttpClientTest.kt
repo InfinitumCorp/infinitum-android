@@ -50,4 +50,22 @@ class HttpClientTest {
         }
         assertEquals(-1, response.code)
     }
+
+    @Test
+    fun refusalMessageNeverEchoesTheUrlQuery() {
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking { HttpUrlConnectionClient().get("http://example.org/cb?code=SECRET123") }
+        }
+        assertEquals(false, e.message.orEmpty().contains("SECRET123"))
+    }
+
+    @Test
+    fun malformedHttpsUrlIsANetworkErrorNotAnException() {
+        val get = kotlinx.coroutines.runBlocking { HttpUrlConnectionClient().get("https://host:notaport/") }
+        val post = kotlinx.coroutines.runBlocking {
+            HttpUrlConnectionClient().postForm("https://host:notaport/", mapOf("a" to "b"))
+        }
+        assertEquals(-1, get.code)
+        assertEquals(-1, post.code)
+    }
 }
