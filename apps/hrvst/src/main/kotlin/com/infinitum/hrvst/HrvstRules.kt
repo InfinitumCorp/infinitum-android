@@ -101,6 +101,18 @@ object HrvstRules {
     fun counts(captures: List<Capture>): Map<ReviewStatus, Int> =
         ReviewStatus.entries.associateWith { status -> captures.count { it.status == status } }
 
+    /**
+     * The line under a capture's title: kind, time, duration and place. The place goes through
+     * [placeFor], so a capture's stored place is never shown while Location is not allowed.
+     */
+    fun detailLine(capture: Capture, answers: HrvstAnswers): String =
+        listOfNotNull(
+            capture.kind.label,
+            capture.capturedAt,
+            formatDuration(capture.durationSeconds).ifBlank { null },
+            placeFor(capture.place, answers),
+        ).joinToString(" · ")
+
     /** Human duration: 42 -> "0:42", 125 -> "2:05". Null or negative input gives an empty string. */
     fun formatDuration(seconds: Int?): String {
         if (seconds == null || seconds < 0) return ""

@@ -158,11 +158,21 @@ fun ThroneAboutScreen(settingsStore: ThroneSettingsStore) {
     }
 }
 
-/** Commercial catalog packages that have a launch intent on this device. Explicit <package> queries only. */
+/**
+ * Commercial catalog packages that have a launch intent on this device. Explicit <package> queries only.
+ * Runs during composition, so a package manager failure (dead binder, vendor ROM exception) marks that
+ * one tile "Not installed" instead of crashing THRONE][OS on every launch, the same as [launchTile].
+ */
 private fun installedCatalogPackages(context: Context): Set<String> =
     ThroneRules.catalog
         .map { it.packageName }
-        .filter { context.packageManager.getLaunchIntentForPackage(it) != null }
+        .filter { pkg ->
+            try {
+                context.packageManager.getLaunchIntentForPackage(pkg) != null
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
         .toSet()
 
 /**

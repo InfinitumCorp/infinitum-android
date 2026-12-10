@@ -99,4 +99,15 @@ class HrvstRulesTest {
         assertEquals("", HrvstRules.formatDuration(null))
         assertEquals("", HrvstRules.formatDuration(-1))
     }
+
+    @Test
+    fun detailLineHidesPlaceUnlessLocationIsAllowed() {
+        val clip = Capture("x", CaptureKind.Clip, "Walk", "Demo · 09:14", 42, "Demo place A", ReviewStatus.New)
+        assertEquals("Clip · Demo · 09:14 · 0:42 · Demo place A", HrvstRules.detailLine(clip, allOn))
+        val noLocation = HrvstRules.withAnswer(allOn, CaptureScope.Location, false)
+        assertEquals("Clip · Demo · 09:14 · 0:42", HrvstRules.detailLine(clip, noLocation))
+        assertEquals("Clip · Demo · 09:14 · 0:42", HrvstRules.detailLine(clip, emptyMap()))
+        val photo = clip.copy(kind = CaptureKind.Photo, durationSeconds = null, place = "  ")
+        assertEquals("Photo · Demo · 09:14", HrvstRules.detailLine(photo, allOn))
+    }
 }

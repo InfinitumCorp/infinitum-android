@@ -31,6 +31,19 @@ suspend fun AiClient.replyOrNull(history: List<ChatMessage>): AiReply? = try {
     null
 }
 
+/**
+ * Takes back [message] after its reply failed, so it can be sent again. Messages compare by role
+ * and text, so the same question asked twice is two equal entries: the failed one is always the
+ * latest, and [MutableList.remove] would delete the earlier, answered copy instead (leaving its
+ * reply under the failed one). Returns false when [message] is not in the list.
+ */
+fun MutableList<ChatMessage>.removeLatest(message: ChatMessage): Boolean {
+    val index = lastIndexOf(message)
+    if (index < 0) return false
+    removeAt(index)
+    return true
+}
+
 /** Deterministic stub for UI work and tests. Echoes the last user message with a canned lead-in. */
 class FakeAiClient(private val latencyMillis: Long = 0L) : AiClient {
     override suspend fun reply(history: List<ChatMessage>): AiReply {
