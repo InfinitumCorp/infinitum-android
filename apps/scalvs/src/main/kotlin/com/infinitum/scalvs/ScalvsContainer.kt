@@ -9,6 +9,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 
 /** Hand-wired dependency graph for SCALVS. No DI framework, so the app stays small to audit. */
 class ScalvsContainer(context: Context) {
@@ -29,12 +31,20 @@ class ScalvsContainer(context: Context) {
 
     val assistant: AiClient = FakeAiClient(latencyMillis = 400L)
 
+    /** Keeps pauses, decisions and activity across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { FleetSnapshot.encode(fleet) },
+        restore = { FleetSnapshot.restore(it, fleet) },
+        reset = fleet::reset,
+    ).apply { bind(auth.state, fleet.agents, fleet.approvals, fleet.activity) }
+
     /**
-     * Signs out and resets the fleet. The container lives for the whole process, so without this
-     * the next person to sign in on this device would see the last person's decisions and activity.
+     * Signs out and deletes the fleet changes, saved and in memory, so the next person to sign in
+     * on this device cannot see the last person's decisions and activity.
      */
     fun signOut() {
-        fleet.reset()
+        saved.forget()
         auth.signOut()
     }
 
