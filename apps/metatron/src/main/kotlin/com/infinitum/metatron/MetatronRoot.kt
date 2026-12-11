@@ -99,10 +99,10 @@ private fun MetatronNavHost(
             )
         }
         composable(Route.Dashboard.path) {
-            DashboardScreen(wallet = container.wallet)
+            DashboardScreen(wallet = container.wallet, commandCenter = container.commandCenter)
         }
         composable(Route.Commands.path) {
-            CommandsScreen()
+            CommandsScreen(commandCenter = container.commandCenter)
         }
         composable(Route.Assistant.path) {
             AssistantScreen(assistant = container.assistant)

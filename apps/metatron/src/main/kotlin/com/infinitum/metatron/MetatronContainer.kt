@@ -9,6 +9,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 import com.infinitum.core.wallet.FakeWalletRepository
 import com.infinitum.core.wallet.WalletRepository
 
@@ -33,6 +35,25 @@ class MetatronContainer(context: Context) {
 
     /** Idle/background lock; process-wide so activity recreation cannot reset its clock. */
     val lockGuard = MetatronLockGuard()
+
+    val commandCenter = MetatronCommandCenter()
+
+    /** Keeps command states across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = commandCenter::encode,
+        restore = commandCenter::restore,
+        reset = commandCenter::reset,
+    ).apply { bind(auth.state, commandCenter.commands) }
+
+    /**
+     * Explicit sign-out: also deletes the command states, saved and in memory. The idle lock calls
+     * [CumulusIdAuth.signOut] directly, so the same person gets them back after signing in again.
+     */
+    fun signOut() {
+        saved.forget()
+        auth.signOut()
+    }
 
     companion object {
         @Volatile

@@ -48,10 +48,11 @@ import androidx.compose.material3.MaterialTheme
 
 
 @Composable
-fun DashboardScreen(wallet: WalletRepository) {
+fun DashboardScreen(wallet: WalletRepository, commandCenter: MetatronCommandCenter) {
     val holdings by remember(wallet) { wallet.balances() }.collectAsState(initial = emptyList<TokenBalance>())
     val totalUsd = holdings.totalFiatUsd()
-    val running = MetatronRules.demoCommands.count { it.running }
+    val commands by commandCenter.commands.collectAsState()
+    val running = commands.count { it.running }
 
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Dashboard")
@@ -69,7 +70,7 @@ fun DashboardScreen(wallet: WalletRepository) {
                 InfinitumMetricCard(
                     label = "Commands",
                     value = "$running running",
-                    caption = "${MetatronRules.demoCommands.size} configured",
+                    caption = "${commands.size} configured",
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -95,8 +96,8 @@ fun DashboardScreen(wallet: WalletRepository) {
 }
 
 @Composable
-fun CommandsScreen() {
-    val commands = remember { mutableStateListOf(*MetatronRules.demoCommands.toTypedArray()) }
+fun CommandsScreen(commandCenter: MetatronCommandCenter) {
+    val commands by commandCenter.commands.collectAsState()
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Commands")
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
@@ -112,11 +113,7 @@ fun CommandsScreen() {
                         modifier = Modifier.weight(1f),
                     )
                     Button(
-                        onClick = {
-                            val updated = MetatronRules.toggleRunning(commands.toList(), command.id)
-                            commands.clear()
-                            commands.addAll(updated)
-                        },
+                        onClick = { commandCenter.toggle(command.id) },
                         colors = ButtonDefaults.buttonColors(containerColor = InfinitumColors.Ink),
                     ) {
                         Text(text = MetatronRules.actionLabel(command), color = InfinitumColors.PaperRaised)
@@ -216,7 +213,7 @@ fun SettingsScreen(container: MetatronContainer) {
         VerticalGap(8)
         InfinitumSecondaryButton(
             text = "Sign out",
-            onClick = { container.auth.signOut() },
+            onClick = { container.signOut() },
         )
     }
 }

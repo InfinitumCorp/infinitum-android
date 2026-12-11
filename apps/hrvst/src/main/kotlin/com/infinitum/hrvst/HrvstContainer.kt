@@ -5,6 +5,10 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountGuard
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidOwnerStore
+import com.infinitum.core.persist.AndroidSnapshotStore
 
 /**
  * Hand-wired dependency graph for HRVST. No analytics: HRVST is excluded from Amplitude by
@@ -23,14 +27,27 @@ class HrvstContainer(context: Context) {
 
     val consent: HrvstConsentController = HrvstConsentController(SharedPrefsHrvstConsentStore(context))
 
+    /** Asks consent again when a different account signs in, even if the last one never signed out. */
+    private val consentOwner = AccountGuard(AndroidOwnerStore(context), consent::reset)
+        .apply { bind(auth.state) }
+
+    /** Keeps captures and review decisions across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { CaptureSnapshot.encode(captures.captures.value) },
+        restore = { captures.restore(CaptureSnapshot.decode(it)) },
+        reset = captures::reset,
+    ).apply { bind(auth.state, captures.captures) }
+
     /**
      * Signs out and resets this device's consent answers to undecided, so the next person who
      * signs in here starts from "off" and is asked again instead of inheriting these answers.
-     * Captures and review decisions are dropped too: the container lives for the whole process.
+     * Captures and review decisions are deleted too, saved and in memory.
      */
     fun signOut() {
         consent.reset()
-        captures.reset()
+        consentOwner.forget()
+        saved.forget()
         auth.signOut()
     }
 
