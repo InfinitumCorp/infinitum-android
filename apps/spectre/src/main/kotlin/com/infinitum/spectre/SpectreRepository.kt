@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** CRM data source. The demo implementation keeps everything in memory on the device. */
+/** CRM data source. The demo implementation keeps everything on the device. */
 interface SpectreRepository {
     val leads: StateFlow<List<Lead>>
     fun add(lead: Lead)
@@ -12,6 +12,9 @@ interface SpectreRepository {
 
     /** Back to the starting leads, dropping every add and edit. Called on sign-out. */
     fun reset()
+
+    /** Replaces every lead with a saved copy. */
+    fun restore(saved: List<Lead>)
 }
 
 /** Demo leads only. No CRM server is connected in this build. */
@@ -21,6 +24,10 @@ class FakeSpectreRepository : SpectreRepository {
 
     override fun reset() {
         store.value = demoLeads()
+    }
+
+    override fun restore(saved: List<Lead>) {
+        store.value = saved
     }
 
     private fun demoLeads(): List<Lead> =

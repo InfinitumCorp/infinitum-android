@@ -7,6 +7,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountSnapshots
+import com.infinitum.core.persist.AndroidSnapshotStore
 
 /** Hand-wired dependency graph for Spectre. Demo CRM data only. */
 class SpectreContainer(context: Context) {
@@ -25,12 +27,20 @@ class SpectreContainer(context: Context) {
 
     val crm: SpectreRepository = FakeSpectreRepository()
 
+    /** Keeps leads across restarts, for the signed-in account only. */
+    private val saved = AccountSnapshots(
+        store = AndroidSnapshotStore(context),
+        capture = { SpectreSnapshot.encode(crm.leads.value) },
+        restore = { crm.restore(SpectreSnapshot.decode(it)) },
+        reset = crm::reset,
+    ).apply { bind(auth.state, crm.leads) }
+
     /**
-     * Signs out and drops every lead added or edited this session. The container lives for the
-     * whole process, so without this the next person to sign in on this device would see them.
+     * Signs out and deletes every lead added or edited, saved and in memory, so the next person to
+     * sign in on this device cannot read them.
      */
     fun signOut() {
-        crm.reset()
+        saved.forget()
         auth.signOut()
     }
 
