@@ -62,4 +62,33 @@ class BoardSnapshotTest {
             .forEach { bad -> assertThrows(IllegalArgumentException::class.java) { BoardSnapshot.restore(bad, board) } }
         assertEquals(listOf("a", "b"), board.items.value.map { it.id })
     }
+
+    @Test
+    fun aBoardThatBreaksTheWaitingRulesIsRefused() {
+        fun item(id: String, stage: String = "BACKLOG", project: String = "p", blockedBy: List<String> = emptyList()) =
+            """{"id":"$id","projectId":"$project","title":"t","stage":"$stage","blockedBy":[${blockedBy.joinToString(",") { "\"$it\"" }}]}"""
+        fun snap(vararg items: String) =
+            """{"version":1,"projects":[{"id":"p","name":"n","summary":"s"}],"items":[${items.joinToString(",")}],"activity":[]}"""
+
+        val board = ExecutionBoard()
+        // A valid chain: c waits on b, b waits on a; a and b are done, c is open.
+        BoardSnapshot.restore(snap(item("a", "DONE"), item("b", "DONE", blockedBy = listOf("a")), item("c", blockedBy = listOf("b", "a"))), board)
+        assertEquals(listOf("a", "b", "c"), board.items.value.map { it.id })
+
+        listOf(
+            snap(item("a", project = "ghost")),
+            snap(item("a", blockedBy = listOf("a"))),
+            snap(item("a", blockedBy = listOf("ghost"))),
+            snap(item("a", "DONE", blockedBy = listOf("b")), item("b")),
+            snap(item("a", blockedBy = listOf("b")), item("b", blockedBy = listOf("a"))),
+            snap(item("a", blockedBy = listOf("b")), item("b", blockedBy = listOf("c")), item("c", blockedBy = listOf("a"))),
+        ).forEach { bad -> assertThrows(bad, IllegalArgumentException::class.java) { BoardSnapshot.restore(bad, board) } }
+        assertEquals(listOf("a", "b", "c"), board.items.value.map { it.id })
+    }
+
+    @Test
+    fun theDemoBoardPassesItsOwnRules() {
+        val board = ExecutionBoard()
+        BoardSnapshot.restore(BoardSnapshot.encode(board), ExecutionBoard())
+    }
 }
