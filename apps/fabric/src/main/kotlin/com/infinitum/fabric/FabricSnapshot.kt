@@ -21,11 +21,16 @@ object FabricSnapshot {
         })
         .toString()
 
-    /** Throws when [data] is not a snapshot this build can read. */
+    /**
+     * Throws when [data] is not a snapshot this build can read. Repeated conversation ids, or
+     * repeated message ids within a conversation, are refused: the screens use them as list keys,
+     * so a damaged snapshot would otherwise crash the app on every launch. A message id must leave
+     * room for the next one, which is the largest id plus one.
+     */
     fun decode(data: String): List<Conversation> {
         val json = JSONObject(data)
         require(json.getInt("version") == VERSION) { "unknown snapshot version" }
-        return json.getJSONArray("conversations").objects { c ->
+        val conversations = json.getJSONArray("conversations").objects { c ->
             Conversation(
                 id = c.getString("id"),
                 title = c.getString("title"),
@@ -35,6 +40,13 @@ object FabricSnapshot {
                 },
             )
         }
+        require(conversations.map { it.id }.toSet().size == conversations.size) { "repeated conversation id" }
+        conversations.forEach { c ->
+            require(c.unread >= 0) { "negative unread count" }
+            require(c.messages.map { it.id }.toSet().size == c.messages.size) { "repeated message id" }
+            require(c.messages.all { it.id in 1 until Long.MAX_VALUE }) { "message id out of range" }
+        }
+        return conversations
     }
 
     private fun <T> array(values: List<T>, encode: (T) -> JSONObject): JSONArray =

@@ -41,4 +41,34 @@ class CumulusSnapshotTest {
             }
         assertEquals(before, drive.items.value)
     }
+
+    @Test
+    fun snapshotsThatWouldCrashOrHangTheDriveAreRefused() {
+        fun item(id: String, parent: String?, folder: Boolean = true, size: Long = 0) =
+            """{"id":"$id",${if (parent != null) "\"parentId\":\"$parent\"," else ""}"name":"$id","folder":$folder,"size":$size}"""
+        fun msg(id: String) =
+            """{"id":"$id","from":"a@b.c","subject":"s","body":"b","receivedAt":1,"unread":true,"archived":false}"""
+        fun snap(items: List<String>, messages: List<String> = emptyList()) =
+            """{"version":1,"items":[${items.joinToString(",")}],"activity":[],"messages":[${messages.joinToString(",")}],"sent":[]}"""
+
+        val drive = DriveLibrary()
+        val mail = MailLibrary()
+        CumulusSnapshot.restore(snap(listOf(item("a", null), item("b", "a"), item("f", "b", folder = false, size = 5))), drive, mail)
+        assertEquals(3, drive.items.value.size)
+        val before = drive.items.value
+
+        listOf(
+            snap(listOf(item("a", null), item("a", null))),
+            snap(listOf(item("a", "missing"))),
+            snap(listOf(item("f", null, folder = false), item("x", "f"))),
+            snap(listOf(item("a", "b"), item("b", "a"))),
+            snap(listOf(item("a", "a"))),
+            snap(listOf(item("f", null, folder = false, size = -1))),
+            snap(listOf(item("f", null, folder = false, size = Long.MAX_VALUE), item("g", null, folder = false, size = 1))),
+            snap(listOf(item("a", null)), listOf(msg("m"), msg("m"))),
+        ).forEach { bad ->
+            assertThrows(Exception::class.java) { CumulusSnapshot.restore(bad, drive, mail) }
+        }
+        assertEquals(before, drive.items.value)
+    }
 }

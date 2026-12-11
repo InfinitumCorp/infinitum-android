@@ -46,6 +46,9 @@ object BoardSnapshot {
         val activity = json.getJSONArray("activity").objects { o ->
             BoardActivity(o.getLong("at"), o.getString("message"))
         }
+        // The board screens key their lists by these ids; a repeat would crash every launch.
+        require(projects.map { it.id }.toSet().size == projects.size) { "repeated project id" }
+        require(items.map { it.id }.toSet().size == items.size) { "repeated item id" }
         board.restore(projects, items, activity)
     }
 

@@ -46,4 +46,20 @@ class BoardSnapshotTest {
         }
         assertEquals(before, board.items.value)
     }
+
+    @Test
+    fun repeatedIdsAreRefused() {
+        fun item(id: String) = """{"id":"$id","projectId":"p","title":"t","stage":"BACKLOG","blockedBy":[]}"""
+        val project = """{"id":"p","name":"n","summary":"s"}"""
+        fun snap(projects: List<String>, items: List<String>) =
+            """{"version":1,"projects":[${projects.joinToString(",")}],"items":[${items.joinToString(",")}],"activity":[]}"""
+
+        val board = ExecutionBoard()
+        BoardSnapshot.restore(snap(listOf(project), listOf(item("a"), item("b"))), board)
+        assertEquals(2, board.items.value.size)
+
+        listOf(snap(listOf(project, project), listOf(item("a"))), snap(listOf(project), listOf(item("a"), item("a"))))
+            .forEach { bad -> assertThrows(IllegalArgumentException::class.java) { BoardSnapshot.restore(bad, board) } }
+        assertEquals(listOf("a", "b"), board.items.value.map { it.id })
+    }
 }
