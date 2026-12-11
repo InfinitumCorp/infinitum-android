@@ -118,10 +118,16 @@ class DriveLibrary(
         name.isBlank() -> "Name cannot be empty."
         name.length > MAX_NAME_LENGTH -> "Name is longer than $MAX_NAME_LENGTH characters."
         name.contains('/') -> "Name cannot contain a slash."
-        name.any { it.isISOControl() } -> "Name cannot contain control characters."
+        // Invisible format characters count as control characters here: a right-to-left override
+        // makes "invoice<RLO>fdp.exe" read as "invoiceexe.pdf", and a zero-width space lets a second
+        // "Report.pdf" slip past the sibling-name check. ZWJ and ZWNJ stay allowed (emoji, Persian).
+        name.any { it.isISOControl() || isHiddenFormatChar(it) } -> "Name cannot contain control characters."
         name == "." || name == ".." -> "Name cannot be \".\" or \"..\"."
         else -> null
     }
+
+    private fun isHiddenFormatChar(ch: Char): Boolean =
+        Character.getType(ch) == Character.FORMAT.toInt() && ch != '\u200C' && ch != '\u200D'
 
     private fun siblingNameTaken(parentId: String?, name: String, exceptId: String?): Boolean =
         items.value.any {

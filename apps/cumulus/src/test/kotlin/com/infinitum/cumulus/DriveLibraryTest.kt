@@ -47,6 +47,19 @@ class DriveLibraryTest {
     }
 
     @Test
+    fun bidiOverrideAndZeroWidthNamesAreRejected() {
+        val lib = library()
+        // Reads as "invoiceexe.pdf" but is an .exe.
+        assertTrue(lib.addFile(null, "invoice\u202Efdp.exe", 1) is DriveResult.Rejected)
+        assertTrue(lib.addFile("docs", "Br\u200Bief.pdf", 1) is DriveResult.Rejected)
+        assertTrue(lib.rename("f1", "\uFEFFBrief.pdf") is DriveResult.Rejected)
+        assertTrue(lib.addFolder(null, "a\u2066b") is DriveResult.Rejected)
+        // Emoji sequences (ZWJ) and Persian names (ZWNJ) are real names.
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "\uD83D\uDC68\u200D\uD83D\uDC69 Family"))
+        assertEquals(DriveResult.Ok, lib.addFolder(null, "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645"))
+    }
+
+    @Test
     fun emptyFolderCanBeAddedOnADriveOverQuota() {
         val lib = library(quota = 50L) // the loaded items already use 100 bytes
         assertEquals(DriveResult.Ok, lib.addFolder(null, "Archive"))

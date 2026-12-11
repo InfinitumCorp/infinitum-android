@@ -192,4 +192,21 @@ class SpectreRulesTest {
         assertEquals(123_456_700L, SpectreRules.parseValueCents("1,234,567"))
         assertEquals(99_900L, SpectreRules.parseValueCents(" 999 "))
     }
+
+    @Test
+    fun emailWithUnicodeSpaceOrInvisibleFormatCharIsRefused() {
+        assertFalse(SpectreRules.isPlausibleEmail("maya\u00A0okafor@example.com"))
+        assertFalse(SpectreRules.isPlausibleEmail("maya@exa\u2003mple.com"))
+        assertFalse(SpectreRules.isPlausibleEmail("maya\u202E@example.com"))
+        assertFalse(SpectreRules.isPlausibleEmail("ma\u200Bya@example.com"))
+        // A zero-width space must not let a second lead share a visible address with the first.
+        val existing = listOf(Lead("d1", "Maya", "Harbor", "maya@example.com", Stage.New, 0))
+        val check = SpectreRules.checkNewLead(
+            NewLeadInput("Maya", "Harbor", "ma\u200Bya@example.com", "10"),
+            existing,
+            "n1",
+        )
+        assertTrue(check is LeadCheck.Invalid)
+        assertTrue(SpectreRules.isPlausibleEmail("  maya@example.com  "))
+    }
 }

@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Public values only. Override with -P or ~/.gradle/gradle.properties.
         // The Amplitude key is PUBLIC (client-side); the Secret key is never used in apps.
@@ -67,4 +68,9 @@ dependencies {
     implementation(project(":core:analytics"))
 
     testImplementation(libs.junit)
+
+    // On-device smoke test: launch, recreate and background/foreground the activity without a crash.
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

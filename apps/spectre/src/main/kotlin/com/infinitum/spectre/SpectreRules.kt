@@ -62,10 +62,18 @@ object SpectreRules {
     // Domain labels must be non-empty, so "a@b..c", "a@.b.c" and "a@b.c." are refused.
     private val emailPattern = Regex("^[^@\\s]+@(?:[^@\\s.]+\\.)+[^@\\s.]+$")
 
+    /**
+     * Unicode spaces (a no-break space) slip past the pattern's ASCII `\s`, and invisible format
+     * characters (a right-to-left override, a zero-width space) make the stored address read as
+     * another one, which also defeats the duplicate-email check. Both are refused, like Cumulus Mail.
+     */
     fun isPlausibleEmail(raw: String): Boolean {
         val email = raw.trim()
         return email.length in 3..MAX_EMAIL_LENGTH &&
-            email.none { it.isISOControl() } &&
+            email.none {
+                it.isISOControl() || it.isWhitespace() || Character.isSpaceChar(it) ||
+                    Character.getType(it) == Character.FORMAT.toInt()
+            } &&
             emailPattern.matches(email)
     }
 
