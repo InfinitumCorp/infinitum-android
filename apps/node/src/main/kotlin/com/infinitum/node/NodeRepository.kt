@@ -172,7 +172,9 @@ class SharedPrefsNodeConsentStore(context: Context) : NodeConsentStore {
 
     override fun save(answers: NodeAnswers) {
         try {
-            prefs.edit().apply {
+            // clear() first: the file holds exactly [answers], like the in-memory store. Merging would
+            // keep an old grant for a scope that the new answers leave out.
+            prefs.edit().clear().apply {
                 answers.forEach { (scope, allowed) -> putBoolean(scope.name, allowed) }
             }.apply()
         } catch (_: RuntimeException) {
