@@ -1,0 +1,141 @@
+package com.infinitum.crypto
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Log
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * inf512-v1 master key provisioning for infinitum-android.
+ *
+ * A 64-byte master ([Inf5.MASTER_LEN], generated with [Inf5.randomMaster]) is created once
+ * per device, wrapped by an AndroidKeyStore AES-256-GCM key ("inf512-master-wrap") that never
+ * leaves secure storage, and persisted at `<filesDir>/inf512/master.bin` in the "IFM1" layout:
+ *
+ *   "IFM1" | u32 wrapped length (big endian) | AES-GCM blob (iv || ciphertext+tag)
+ *
+ * The unwrapped 64-byte master is never written to disk and never logged. Losing the
+ * AndroidKeyStore key (device reset, keystore invalidation) loses the master and therefore
+ * every envelope sealed under it — accepted for at-rest confidentiality.
+ *
+ * If provisioning fails, [getOrCreate] returns null; [Inf5Codec] then falls back to plaintext
+ * with one logged warning. On devices where AndroidKeyStore is unavailable (instrumented JVM
+ * tests, Robolectric), inject any AES-256 [SecretKey] through [getOrCreateFor] — the wrap,
+ * persistence and unwrap logic is shared and unit-tested.
+ */
+object Inf512MasterProvider {
+    private const val TAG = "Inf512Master"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    private const val WRAP_ALIAS = "inf512-master-wrap"
+    const val MASTER_DIR = "inf512"
+    const val MASTER_FILE = "master.bin"
+
+    /** Seals/opens the 64-byte inf512 master with an already-trusted local key. */
+    interface KeyWrap {
+        fun seal(plaintext: ByteArray): ByteArray
+        fun open(wrapped: ByteArray): ByteArray
+    }
+
+    fun masterFile(context: Context): File =
+        File(File(context.filesDir, MASTER_DIR), MASTER_FILE)
+
+    /** Device entry point: AndroidKeyStore-backed wrap key, or null when it cannot be provisioned. */
+    fun getOrCreate(context: Context): ByteArray? = try {
+        Inf512MasterVault.getOrCreate(masterFile(context), keystoreWrap())
+    } catch (e: Exception) {
+        Log.w(TAG, "inf512 master unavailable: ${e.javaClass.simpleName}: ${e.message}")
+        null
+    }
+
+    /** Test/instrumented entry point with an explicit wrap key (any AES-256-GCM key). */
+    fun getOrCreateFor(file: File, wrap: KeyWrap): ByteArray? =
+        try { Inf512MasterVault.getOrCreate(file, wrap) } catch (_: Exception) { null }
+
+    /** For tests only: fresh random master without touching storage. */
+    fun newMaster(): ByteArray = ByteArray(Inf5.MASTER_LEN).also { SecureRandom().nextBytes(it) }
+
+    // -------------------------------------------------------- AndroidKeyStore glue
+
+    private fun keystoreWrap(): KeyWrap {
+        val keystore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val secret = (keystore.getEntry(WRAP_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+            ?: generateWrapKey(keystore)
+        return object : KeyWrap {
+            override fun seal(plaintext: ByteArray): ByteArray {
+                val c = Cipher.getInstance("AES/GCM/NoPadding")
+                c.init(Cipher.ENCRYPT_MODE, secret)
+                return c.iv + c.doFinal(plaintext)
+            }
+            override fun open(wrapped: ByteArray): ByteArray {
+                if (wrapped.size < 12 + 16) throw Inf5Exception("bad wrap blob")
+                val c = Cipher.getInstance("AES/GCM/NoPadding")
+                c.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, wrapped.copyOfRange(0, 12)))
+                return c.doFinal(wrapped, 12, wrapped.size - 12)
+            }
+        }
+    }
+
+    private fun generateWrapKey(keystore: KeyStore): SecretKey {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                WRAP_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+}
+
+/**
+ * Wrap-persist-unwrap core over the IFM1 file layout. Pure JVM logic: all Android-specific
+ * behaviour lives in [Inf512MasterProvider.keystoreWrap]. Thread safety: callers serialize
+ * first access (typically from Application.onCreate); subsequent calls are lock-free reads.
+ */
+object Inf512MasterVault {
+    val FILE_MAGIC = byteArrayOf(0x49, 0x46, 0x4d, 0x31) // "IFM1"
+
+    fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
+        if (file.exists()) {
+            val raw = file.readBytes()
+            if (raw.size <= 8 || !raw.copyOfRange(0, 4).contentEquals(FILE_MAGIC)) {
+                throw Inf5Exception("corrupt master file magic")
+            }
+            val len = ((raw[4].toInt() and 0xff) shl 24) or ((raw[5].toInt() and 0xff) shl 16) or
+                ((raw[6].toInt() and 0xff) shl 8) or (raw[7].toInt() and 0xff)
+            if (len <= 0 || raw.size < 8 + len) throw Inf5Exception("corrupt master file length")
+            val master = wrap.open(raw.copyOfRange(8, 8 + len))
+            if (master.size != Inf5.MASTER_LEN) throw Inf5Exception("unwrapped master is not 64 bytes")
+            return master
+        }
+        val master = Inf5.randomMaster()
+        val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
+        if (!dir.exists() && !dir.mkdirs()) throw Inf5Exception("cannot create ${dir.name} dir")
+        val tmp = File(dir, "${file.name}.tmp")
+        val blob = wrap.seal(master)
+        tmp.writeBytes(FILE_MAGIC + u32Be(blob.size) + blob)
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            if (!tmp.renameTo(file)) throw Inf5Exception("cannot persist master")
+        }
+        return master
+    }
+
+    fun u32Be(v: Int): ByteArray =
+        byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+
+    fun readU32Be(b: ByteArray, off: Int = 0): Int =
+        ((b[off].toInt() and 0xff) shl 24) or ((b[off + 1].toInt() and 0xff) shl 16) or
+            ((b[off + 2].toInt() and 0xff) shl 8) or (b[off + 3].toInt() and 0xff)
+}

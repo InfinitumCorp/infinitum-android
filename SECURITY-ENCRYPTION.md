@@ -1,0 +1,66 @@
+# Security: encryption at rest (inf512-v1)
+
+**There is no "AES-512".** This repo implements **inf512-v1** — *512-bit key material*: a
+512-bit master key, AES-256-GCM, AES-256-XTS (which consumes a 512-bit key as two 256-bit
+halves), HKDF-SHA-512 and HMAC-SHA-512. Never write "AES-512" or "FIPS validated" anywhere.
+
+Reference implementation: vendored **unmodified, byte-identical** from
+`InfinitumCorp/infinitum-crypto` @ `6d7b7751354059ee594cf3635e9cdf07780da371`
+(see `third_party/UPSTREAM.md`). The frozen envelope
+`INF5 | ver=1 | alg | kdf=1 | flags=0 | salt(32) | nonce(12)/tweak(16) | ct | tag(16)/mac(64)`
+and the shared known-answer vectors (`crypto/src/test/resources/inf512/inf512-v1.json`)
+are the contract; CI-relevant tests fail on any drift.
+
+## What is covered
+
+| Data | Where | Scheme | Code |
+|---|---|---|---|
+| Records, tokens, prefs, config values | any module consuming `:crypto` | AES-256-GCM envelope, record id bound into HKDF info | `crypto/.../Inf5Codec.seal/open` over vendored `Inf5.kt` |
+| Files, local DB pages (>= 16 bytes) | any module consuming `:crypto` | AES-256-XTS + HMAC-SHA-512, sector/offset as tweak, MAC verified before decryption | `crypto/.../Inf5Codec.sealFile/openFile` over vendored `Xts.kt` |
+| Legacy/plaintext blobs | read-or-write migration | sealed once via GCM; already-sealed data passes through untouched | `Inf5Codec.migrateToGcm` |
+| Device master key (64 bytes) | one per device | generated with `randomMaster()`, wrapped by an AndroidKeyStore AES-256-GCM key, persisted at `<filesDir>/inf512/master.bin` ("IFM1" layout) | `crypto/.../Inf512MasterProvider.kt`, `Inf512MasterVault` |
+
+The master never appears on disk unwrapped and is never logged. Product code uses only
+`Inf5Codec.create { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
+the primitives are not meant to be called directly by app modules.
+
+## Tests (all must stay green)
+
+- Known-answer vectors against the frozen JSON (SHA-512, HMAC-SHA-512, HKDF, GCM envelopes,
+  XTS raw, XTS envelopes) — `VectorsTest`.
+- Round-trip through the real call path (`Inf5Codec`, not just primitives), tamper
+  (single flipped byte → must fail), wrong key / wrong record id / wrong purpose /
+  wrong sector, migration of plaintext, idempotent re-migration, and the no-master
+  plaintext fallback — `Inf5CodecTest`, `Inf512MasterProviderTest`.
+
+## Master-key storage and rotation
+
+- **Storage:** AndroidKeyStore key alias `inf512-master-wrap` (AES-256-GCM, hardware-backed
+  where available). It wraps/unwraps the 64-byte inf512 master, which lives only in memory.
+- **Rotation:** re-wrap only. Rotating the keystore key does not change the inf512 master,
+  so existing envelopes remain readable. Re-provisioning a *new* master invalidates every
+  existing envelope under it — treat that as a data reset, migrating per-record only if the
+  old master can still be recovered. There is deliberately no silent re-provision: if the
+  stored blob cannot be unwrapped, provisioning returns null rather than minting a new key.
+- **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
+  logs ONE warning (`Inf512Master` tag). No behaviour change when no master is configured.
+
+## What is deliberately NOT covered
+
+- Transport/TLS and network traffic at large — out of scope here.
+- Searchable fields: anything you need to query in SQL stays plaintext; GCM envelopes are
+  opaque. Derive purpose-specific subkeys via `Inf5.hkdfSha512` if needed later.
+- Cross-envelope rollback/reordering: HMAC authenticates each envelope; an attacker with
+  write access can still swap two whole valid envelopes. Bind ids into info and keep a
+  manifest if that matters to a given product module.
+- Keys in a compromised running process, metadata (sizes, timing), third-party SDK internals,
+  and anything written by modules that do not route through `:crypto`.
+- Robolectric covers file/wrap logic on the JVM; real-device AndroidKeyStore behaviour is
+  exercised by instrumented tests in-app (not run by this repo's JVM suite).
+
+## Wiring status
+
+This branch establishes the `:crypto` library and the keystore-backed master provider plus
+codec facade, proven end-to-end by the placeholder `:app`. Application modules as they land
+(auth/Cumulus ID, wallet, AI client) MUST persist user data through this facade; that wiring
+lands with each module.
