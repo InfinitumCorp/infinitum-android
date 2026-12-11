@@ -35,14 +35,18 @@ import com.infinitum.core.designsystem.InfinitumTopBar
 import com.infinitum.core.designsystem.VerticalGap
 import com.infinitum.core.wallet.TokenBalance
 import com.infinitum.core.wallet.WalletRepository
+import com.infinitum.core.wallet.totalFiatUsd
 
 /** Demo network fee for an ETH send, in ETH. Not a live gas estimate. */
 private const val DEMO_NETWORK_FEE_ETH = 0.0021
 
 @Composable
 fun WalletScreen(wallet: WalletRepository) {
-    val balances by wallet.balances().collectAsState(initial = emptyList())
-    val total = balances.sumOf { it.fiatValueUsd }
+    // One flow per repository, not a new one (and a new collection) on every recomposition.
+    val balances by remember(wallet) { wallet.balances() }.collectAsState(initial = emptyList())
+    // totalFiatUsd leaves out NaN, infinite or negative values from a broken price feed, which a plain
+    // sum would turn into a "$NaN" or negative total; Metatron's dashboard already uses it.
+    val total = balances.totalFiatUsd()
     var showSend by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         InfinitumTopBar(title = "Wallet")
