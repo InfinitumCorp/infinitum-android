@@ -141,4 +141,23 @@ class MailLibraryTest {
         assertEquals(messages, lib.messages.value)
         assertTrue(lib.sent.value.isEmpty())
     }
+
+    @Test
+    fun recipientWithInvisibleOrUnicodeSpaceCharactersIsRejected() {
+        val lib = library()
+        listOf("a\u202Eoc.b@x.co", "a\u200B@b.co", "a\u00A0b@c.co", "a@b\u2003.co").forEach {
+            assertTrue("must refuse ${it.length}-char recipient", lib.send(it, "Hi", "Body") is MailResult.Rejected)
+        }
+        assertTrue(lib.sent.value.isEmpty())
+        assertTrue(MailLibrary.isValidRecipient("someone@example.com"))
+    }
+
+    @Test
+    fun subjectWithUnicodeLineSeparatorOrBidiOverrideIsRejected() {
+        val lib = library()
+        assertTrue(lib.send("a@b.co", "Hi\u2028Bcc: victim@x.co", "body") is MailResult.Rejected)
+        assertTrue(lib.send("a@b.co", "Invoice \u202Efdp.exe", "body") is MailResult.Rejected)
+        assertTrue(lib.sent.value.isEmpty())
+        assertEquals(MailResult.Ok, lib.send("a@b.co", "Привет — hello", "body"))
+    }
 }
