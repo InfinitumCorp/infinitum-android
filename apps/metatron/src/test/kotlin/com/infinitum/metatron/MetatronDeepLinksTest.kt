@@ -67,6 +67,14 @@ class MetatronDeepLinksTest {
     }
 
     @Test
+    fun pathAfterTheHostIsRefusedExceptOneTrailingSlash() {
+        assertNull(MetatronDeepLinks.resolve("com.infinitum.metatron://commands/extra"))
+        assertNull(MetatronDeepLinks.resolve("com.infinitum.metatron://dashboard//"))
+        assertNull(MetatronDeepLinks.resolve("com.infinitum.metatron://settings/../signin"))
+        assertEquals(Route.Settings, MetatronDeepLinks.resolve("com.infinitum.metatron://settings/?x=1"))
+    }
+
+    @Test
     fun missingOrBlankInputIsRefused() {
         assertNull(MetatronDeepLinks.resolve(null))
         assertNull(MetatronDeepLinks.resolve(""))
