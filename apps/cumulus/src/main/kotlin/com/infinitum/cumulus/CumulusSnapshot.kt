@@ -1,5 +1,6 @@
 package com.infinitum.cumulus
 
+import com.infinitum.core.persist.optionalString
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,7 +43,7 @@ object CumulusSnapshot {
         val items = json.getJSONArray("items").objects { o ->
             DriveItem(
                 id = o.getString("id"),
-                parentId = if (o.has("parentId")) o.getString("parentId") else null,
+                parentId = o.optionalString("parentId"),
                 name = o.getString("name"),
                 isFolder = o.getBoolean("folder"),
                 sizeBytes = o.getLong("size"),
@@ -64,8 +65,33 @@ object CumulusSnapshot {
         val sent = json.getJSONArray("sent").objects { o ->
             MailLibrary.SentMail(o.getString("to"), o.getString("subject"), o.getString("body"), o.getLong("sentAt"))
         }
+        checkDrive(items)
+        require(messages.map { it.id }.toSet().size == messages.size) { "repeated message id" }
         drive.restore(items, activity)
         mail.restore(messages, sent)
+    }
+
+    /**
+     * The drive screens key their lists by id, walk folders by parent and add sizes for the quota,
+     * so a damaged snapshot with a repeated id, a parent that is missing or not a folder, a parent
+     * cycle, or a negative or overflowing size would crash or hang the app on every launch.
+     */
+    private fun checkDrive(items: List<DriveItem>) {
+        val byId = items.associateBy { it.id }
+        require(byId.size == items.size) { "repeated item id" }
+        var total = 0L
+        items.forEach { item ->
+            require(item.sizeBytes >= 0) { "negative size" }
+            total = Math.addExact(total, item.sizeBytes)
+            var parentId = item.parentId
+            var depth = 0
+            while (parentId != null) {
+                val parent = byId[parentId]
+                require(parent != null && parent.isFolder) { "parent is not a folder" }
+                require(++depth <= items.size) { "parent cycle" }
+                parentId = parent.parentId
+            }
+        }
     }
 
     private fun <T> array(values: List<T>, encode: (T) -> JSONObject): JSONArray =

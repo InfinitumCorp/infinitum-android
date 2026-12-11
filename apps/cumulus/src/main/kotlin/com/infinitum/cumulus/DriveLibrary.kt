@@ -138,7 +138,8 @@ class DriveLibrary(
         val result = mutableSetOf(rootId)
         var frontier = listOf(rootId)
         while (frontier.isNotEmpty()) {
-            val next = items.value.filter { it.parentId in frontier }.map { it.id }
+            // Skips ids already collected, so a parent cycle cannot loop forever.
+            val next = items.value.filter { it.parentId in frontier && it.id !in result }.map { it.id }
             result += next
             frontier = next
         }

@@ -44,4 +44,23 @@ class FabricSnapshotTest {
         repo.send("nowhere", "hi", 1)
         assertEquals(start, repo.revision.value)
     }
+    @Test
+    fun snapshotsThatWouldRepeatAListKeyAreRefused() {
+        fun conv(id: String, vararg messageIds: Long, unread: Int = 0) =
+            """{"id":"$id","title":"t","unread":$unread,"messages":[${
+                messageIds.joinToString(",") { """{"id":$it,"fromMe":true,"text":"x","sentAt":1}""" }
+            }]}"""
+        fun snap(vararg conversations: String) = """{"version":1,"conversations":[${conversations.joinToString(",")}]}"""
+
+        assertEquals(2, FabricSnapshot.decode(snap(conv("a", 1, 2), conv("b", 1))).size)
+        listOf(
+            snap(conv("a", 1), conv("a", 2)),
+            snap(conv("a", 1, 1)),
+            snap(conv("a", 0)),
+            snap(conv("a", Long.MAX_VALUE)),
+            snap(conv("a", 1, unread = -1)),
+        ).forEach { bad ->
+            assertThrows(IllegalArgumentException::class.java) { FabricSnapshot.decode(bad) }
+        }
+    }
 }

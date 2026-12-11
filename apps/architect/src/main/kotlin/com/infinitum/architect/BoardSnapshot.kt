@@ -46,7 +46,54 @@ object BoardSnapshot {
         val activity = json.getJSONArray("activity").objects { o ->
             BoardActivity(o.getLong("at"), o.getString("message"))
         }
+        // The board screens key their lists by these ids; a repeat would crash every launch.
+        require(projects.map { it.id }.toSet().size == projects.size) { "repeated project id" }
+        require(items.map { it.id }.toSet().size == items.size) { "repeated item id" }
+        requireBoardRules(projects, items)
         board.restore(projects, items, activity)
+    }
+
+    /**
+     * The rules ExecutionBoard enforces on every edit must also hold for a restored board: an item
+     * belongs to a known project, waits only on other known items, never in a cycle (which would
+     * keep every item in it out of DONE and impossible to remove), and is DONE only when all its
+     * blockers are DONE.
+     */
+    private fun requireBoardRules(projects: List<Project>, items: List<WorkItem>) {
+        val projectIds = projects.map { it.id }.toSet()
+        val byId = items.associateBy { it.id }
+        items.forEach { item ->
+            require(item.projectId in projectIds) { "item in an unknown project" }
+            require(item.id !in item.blockedBy) { "item waits on itself" }
+            require(byId.keys.containsAll(item.blockedBy)) { "item waits on an unknown item" }
+            if (item.stage == Stage.DONE) {
+                require(item.blockedBy.all { byId.getValue(it).stage == Stage.DONE }) { "done item with an open blocker" }
+            }
+        }
+        // Depth-first search; an item met again while still on the current path closes a cycle.
+        val finished = mutableSetOf<String>()
+        val onPath = mutableSetOf<String>()
+        items.forEach { start ->
+            if (start.id in finished) return@forEach
+            val stack = ArrayDeque<Pair<String, Iterator<String>>>()
+            stack.addLast(start.id to byId.getValue(start.id).blockedBy.iterator())
+            onPath += start.id
+            while (stack.isNotEmpty()) {
+                val (id, next) = stack.last()
+                if (next.hasNext()) {
+                    val child = next.next()
+                    require(child !in onPath) { "waiting cycle" }
+                    if (child !in finished) {
+                        onPath += child
+                        stack.addLast(child to byId.getValue(child).blockedBy.iterator())
+                    }
+                } else {
+                    stack.removeLast()
+                    onPath -= id
+                    finished += id
+                }
+            }
+        }
     }
 
     private fun <T> array(values: List<T>, encode: (T) -> JSONObject): JSONArray =

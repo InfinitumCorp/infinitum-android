@@ -104,9 +104,14 @@ object EideticRules {
     fun maskEmail(email: String?): String {
         val value = email?.trim().orEmpty()
         if (value.isEmpty()) return ""
-        val at = value.indexOf('@')
+        // The domain starts after the LAST '@': a quoted local part may contain '@' itself
+        // ("john@doe"@example.com), and splitting at the first one would show part of it.
+        val at = value.lastIndexOf('@')
         if (at <= 0) return "***"
-        return "${value.first()}***${value.substring(at)}"
+        // Keep the whole first code point, so an emoji or other astral character is not cut in half.
+        val firstEnd = value.offsetByCodePoints(0, 1)
+        if (firstEnd > at) return "***${value.substring(at)}"
+        return "${value.substring(0, firstEnd)}***${value.substring(at)}"
     }
 
     /**
