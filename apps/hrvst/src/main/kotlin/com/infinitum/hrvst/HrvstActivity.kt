@@ -25,6 +25,12 @@ class HrvstActivity : ComponentActivity() {
         if (savedInstanceState == null) handleCallback(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // A token that ran out while the app sat in the background must not stay signed in.
+        if (container.auth.sessionExpired()) container.signOut()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleCallback(intent)

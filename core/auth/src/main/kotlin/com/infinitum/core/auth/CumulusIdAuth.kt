@@ -188,6 +188,16 @@ class CumulusIdAuth(
         mutableState.value = AuthState.SignedOut
     }
 
+    /**
+     * True when the signed-in session's token has run out while the process kept running. Expiry is
+     * otherwise only checked when a stored session is restored at startup, so an app left in the
+     * background past the token lifetime would still show the person as signed in. Activities call
+     * this when they come to the foreground and sign out when it is true.
+     */
+    fun sessionExpired(): Boolean = (mutableState.value as? AuthState.SignedIn)?.session?.let {
+        it.expiresAtMillis <= clock()
+    } ?: false
+
     fun isSignedIn(): Boolean = (mutableState.value as? AuthState.SignedIn)?.session?.let {
         it.expiresAtMillis > clock()
     } ?: false
