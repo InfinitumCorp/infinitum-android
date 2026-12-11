@@ -55,4 +55,38 @@ class SecretRedactorTest {
         val once = SecretRedactor.redact("""token=a&{"secret":"b\"c"} Bearer d""")
         assertEquals(once, SecretRedactor.redact(once))
     }
+
+    @Test
+    fun headerStyleSecretsAreRedacted() {
+        assertEquals("X-Api-Key: [redacted]", SecretRedactor.redact("X-Api-Key: abc123def"))
+        assertEquals("password: [redacted] (len 7)", SecretRedactor.redact("password: hunter2 (len 7)"))
+        assertEquals("api_key:[redacted], retry", SecretRedactor.redact("api_key:k-99, retry"))
+    }
+
+    @Test
+    fun cookieHeaderValueIsRedactedToEndOfLine() {
+        val out = SecretRedactor.redact("Cookie: sid=s3ss10n; theme=dark\nnext line")
+        assertEquals("Cookie: [redacted]\nnext line", out)
+        assertFalse(out, out.contains("s3ss10n"))
+    }
+
+    @Test
+    fun headerRedactionLeavesJsonAndNonSecretNamesAlone() {
+        assertEquals("""{"password":"[redacted]"}""", SecretRedactor.redact("""{"password": "pw"}"""))
+        assertEquals("passwords: 3 changed", SecretRedactor.redact("passwords: 3 changed"))
+        assertEquals("keypassword: x", SecretRedactor.redact("keypassword: x"))
+    }
+
+    @Test
+    fun headerRedactionIsIdempotent() {
+        val once = SecretRedactor.redact("X-Api-Key: abc\nCookie: a=b; c=d\npassword: pw")
+        assertEquals(once, SecretRedactor.redact(once))
+        assertEquals("X-Api-Key: [redacted]\nCookie: [redacted]\npassword: [redacted]", once)
+    }
+
+    @Test
+    fun quotedHeaderValueIsRedactedWhole() {
+        assertEquals("password: [redacted] next", SecretRedactor.redact("password: \"hunter 2\" next"))
+        assertEquals("X-Api-Key: [redacted]", SecretRedactor.redact("X-Api-Key: \"a\\\"b\""))
+    }
 }
