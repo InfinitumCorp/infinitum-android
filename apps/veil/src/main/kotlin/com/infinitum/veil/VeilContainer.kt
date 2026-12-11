@@ -19,9 +19,20 @@ class VeilContainer(context: Context) {
     /** In-memory only: history is not written to disk. */
     val history: VeilHistory = VeilHistory()
 
-    /** Signs out and forgets the browsing history, so the next person on this device never sees it. */
+    private val cleaner = VeilSessionCleaner(history, VeilWebData::wipe)
+
+    init {
+        // The container is built once per process: clear cookies and site storage a killed
+        // previous process could not wipe.
+        cleaner.onProcessStart()
+    }
+
+    /**
+     * Signs out and forgets the browsing history, cookies and site storage, so the next person on
+     * this device never sees them.
+     */
     fun signOut() {
-        history.clear()
+        cleaner.onSignOut()
         auth.signOut()
     }
 

@@ -19,6 +19,16 @@ class FakeFabricRepositoryTest {
     }
 
     @Test
+    fun conversationJustSentToMovesToTheTop() {
+        val repo = FakeFabricRepository()
+        assertEquals("design", repo.conversations().last().id)
+
+        repo.send("design", "first message", nowMillis = 1_800_000_000_000)
+
+        assertEquals("design", repo.conversations().first().id)
+    }
+
+    @Test
     fun sendStillWorksAfterReset() {
         val repo = FakeFabricRepository()
         repo.reset()

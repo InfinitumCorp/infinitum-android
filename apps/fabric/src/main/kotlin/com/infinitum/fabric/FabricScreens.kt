@@ -44,8 +44,10 @@ fun ChatsScreen(repository: FabricRepository) {
             onSend = { draft ->
                 val updated = repository.send(selected.id, draft, System.currentTimeMillis())
                 if (updated != null) {
-                    val index = conversations.indexOfFirst { it.id == selected.id }
-                    if (index >= 0) conversations[index] = updated
+                    // Re-read so the list keeps the repository's newest-first order (the same
+                    // order a fresh visit to this tab shows), not the order from before the send.
+                    conversations.clear()
+                    conversations.addAll(repository.conversations())
                 }
                 updated != null
             },
