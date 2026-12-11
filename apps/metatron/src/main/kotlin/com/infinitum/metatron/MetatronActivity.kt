@@ -106,7 +106,8 @@ class MetatronActivity : ComponentActivity() {
         // yet; otherwise a touch or tick in between would see the old lock and sign the person out.
         container.lockGuard.onAuthState(signedIn, System.currentTimeMillis())
         if (!signedIn) return false
-        if (sessionLock.isLocked(System.currentTimeMillis())) {
+        // A token that ran out while the app stayed open or in the background also ends the session.
+        if (sessionLock.isLocked(System.currentTimeMillis()) || container.auth.sessionExpired()) {
             container.auth.signOut()
             // Disarm now, so the next sign-in always starts a fresh clock.
             container.lockGuard.onAuthState(signedIn = false, now = System.currentTimeMillis())

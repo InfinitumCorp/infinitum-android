@@ -114,6 +114,35 @@ class CumulusIdAuthTest {
     }
 
     @Test
+    fun sessionExpiredBecomesTrueOnceTheTokenRunsOutWhileRunning() {
+        val store = MemoryStore()
+        store.session = CumulusSession("at", null, "a@b.c", expiresAtMillis = 5_000L)
+        var now = 1_000L
+        val auth = CumulusIdAuth(config, FakeExchanger(), store, clock = { now })
+        assertTrue(auth.state.value is AuthState.SignedIn)
+        assertFalse(auth.sessionExpired())
+        now = 4_999L
+        assertFalse(auth.sessionExpired())
+        now = 5_000L
+        assertTrue(auth.sessionExpired())
+        // The state itself does not change until the activity signs out.
+        assertTrue(auth.state.value is AuthState.SignedIn)
+        auth.signOut()
+        assertFalse(auth.sessionExpired())
+        assertEquals(null, store.session)
+    }
+
+    @Test
+    fun sessionExpiredIsFalseWhenNotSignedIn() {
+        var now = 0L
+        val auth = CumulusIdAuth(config, FakeExchanger(), MemoryStore(), clock = { now })
+        assertFalse(auth.sessionExpired())
+        auth.beginSignIn(createAccount = false)
+        now = Long.MAX_VALUE
+        assertFalse(auth.sessionExpired())
+    }
+
+    @Test
     fun expiredStoredSessionStartsSignedOut() {
         val store = MemoryStore()
         store.session = CumulusSession("at", null, "a@b.c", expiresAtMillis = 5_000L)
