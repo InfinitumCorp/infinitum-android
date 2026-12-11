@@ -1,5 +1,6 @@
 package com.infinitum.scalvs
 
+import com.infinitum.core.persist.optionalString
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,7 +37,7 @@ object FleetSnapshot {
         val activity = json.getJSONArray("activity").objects { o ->
             ActivityEntry(
                 timestampMillis = o.getLong("at"),
-                agentId = if (o.has("agentId")) o.getString("agentId") else null,
+                agentId = o.optionalString("agentId"),
                 message = o.getString("message"),
             )
         }

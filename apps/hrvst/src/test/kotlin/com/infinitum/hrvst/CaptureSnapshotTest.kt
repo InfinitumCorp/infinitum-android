@@ -33,6 +33,18 @@ class CaptureSnapshotTest {
             """{"version":2,"captures":[]}""",
             """{"version":1,"captures":[$one,$one]}""",
             """{"version":1,"captures":[{"id":"a","kind":"Video","title":"t","capturedAt":"c","status":"New"}]}""",
+            """{"version":1,"captures":[{"id":"a","kind":"Photo","title":"t","capturedAt":"c","status":"New","place":5}]}""",
+            """{"version":1,"captures":[{"id":"a","kind":"Clip","title":"t","capturedAt":"c","status":"New","durationSeconds":-3}]}""",
+            """{"version":1,"captures":[{"id":"a","kind":"Clip","title":"t","capturedAt":"c","status":"New","durationSeconds":"9"}]}""",
         ).forEach { bad -> assertThrows(bad, Exception::class.java) { CaptureSnapshot.decode(bad) } }
+    }
+
+    @Test
+    fun aJsonNullPlaceOrDurationReadsAsNoValue() {
+        val decoded = CaptureSnapshot.decode(
+            """{"version":1,"captures":[{"id":"a","kind":"Clip","title":"t","capturedAt":"c","status":"New","place":null,"durationSeconds":null}]}""",
+        ).single()
+        assertEquals(null, decoded.place)
+        assertEquals(null, decoded.durationSeconds)
     }
 }

@@ -1,5 +1,6 @@
 package com.infinitum.cumulus
 
+import com.infinitum.core.persist.optionalString
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,7 +43,7 @@ object CumulusSnapshot {
         val items = json.getJSONArray("items").objects { o ->
             DriveItem(
                 id = o.getString("id"),
-                parentId = if (o.has("parentId")) o.getString("parentId") else null,
+                parentId = o.optionalString("parentId"),
                 name = o.getString("name"),
                 isFolder = o.getBoolean("folder"),
                 sizeBytes = o.getLong("size"),

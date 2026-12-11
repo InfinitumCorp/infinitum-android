@@ -77,4 +77,14 @@ class FleetSnapshotTest {
         }
         assertEquals(before, fleet.agents.value)
     }
+
+    @Test
+    fun aJsonNullAgentIdIsAWorkforceWideEntry() {
+        val fleet = AgentFleet()
+        FleetSnapshot.restore(
+            """{"version":1,"agents":[],"approvals":[],"activity":[{"at":1,"agentId":null,"message":"m"}],"pausedBeforeApproval":[]}""",
+            fleet,
+        )
+        assertEquals(listOf(ActivityEntry(1, null, "m")), fleet.activity.value)
+    }
 }

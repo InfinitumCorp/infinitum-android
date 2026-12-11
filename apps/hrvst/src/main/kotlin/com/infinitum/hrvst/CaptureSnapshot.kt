@@ -1,5 +1,7 @@
 package com.infinitum.hrvst
 
+import com.infinitum.core.persist.optionalInt
+import com.infinitum.core.persist.optionalString
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,8 +44,8 @@ object CaptureSnapshot {
                 kind = CaptureKind.valueOf(o.getString("kind")),
                 title = o.getString("title"),
                 capturedAt = o.getString("capturedAt"),
-                durationSeconds = if (o.has("durationSeconds")) o.getInt("durationSeconds") else null,
-                place = if (o.has("place")) o.getString("place") else null,
+                durationSeconds = o.optionalInt("durationSeconds")?.also { require(it >= 0) { "negative duration" } },
+                place = o.optionalString("place"),
                 status = ReviewStatus.valueOf(o.getString("status")),
             )
         }
