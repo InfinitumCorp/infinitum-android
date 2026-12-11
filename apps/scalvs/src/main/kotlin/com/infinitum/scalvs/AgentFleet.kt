@@ -72,6 +72,23 @@ class AgentFleet(
         pausedBeforeApproval.clear()
     }
 
+    /** Agents that go back to PAUSED once their open requests are decided. Saved with the fleet. */
+    fun pausedWhileWaiting(): Set<String> = pausedBeforeApproval.toSet()
+
+    /** Replaces the whole fleet with a saved copy. */
+    fun restore(
+        agents: List<Agent>,
+        approvals: List<ApprovalRequest>,
+        activity: List<ActivityEntry>,
+        pausedWhileWaiting: Set<String>,
+    ) {
+        pausedBeforeApproval.clear()
+        pausedBeforeApproval.addAll(pausedWhileWaiting)
+        agentsState.value = agents
+        approvalsState.value = approvals
+        activityState.value = activity.take(MAX_ACTIVITY)
+    }
+
     /**
      * Pauses ([paused] = true) or resumes ([paused] = false) an agent.
      * Returns false when the agent does not exist, is waiting for approval, or is already in that state.
