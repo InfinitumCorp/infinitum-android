@@ -45,6 +45,12 @@ object FleetSnapshot {
         // The screens use these ids as list keys.
         require(agents.map { it.id }.toSet().size == agents.size) { "repeated agent id" }
         require(approvals.map { it.id }.toSet().size == approvals.size) { "repeated approval id" }
+        // The fleet's approval gate must hold after a restore: a pending request belongs to a known
+        // agent that is waiting, so a damaged snapshot cannot leave an agent running past a request
+        // nobody decided, or stuck waiting on a request that does not exist.
+        val waiting = agents.filter { it.status == AgentStatus.NEEDS_APPROVAL }.map { it.id }.toSet()
+        require(approvals.map { it.agentId }.toSet() == waiting) { "approvals do not match waiting agents" }
+        require(waiting.containsAll(paused)) { "paused marker for an agent that is not waiting" }
         fleet.restore(agents, approvals, activity, paused)
     }
 
