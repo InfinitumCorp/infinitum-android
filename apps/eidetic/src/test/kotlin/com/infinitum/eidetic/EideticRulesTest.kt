@@ -73,6 +73,13 @@ class EideticRulesTest {
     }
 
     @Test
+    fun maskEmailHidesEveryPartOfTheLocalPart() {
+        assertEquals("\"***@example.com", EideticRules.maskEmail("\"john@doe\"@example.com"))
+        assertEquals("a***@c.org", EideticRules.maskEmail("a@b@c.org"))
+        assertEquals("\uD83D\uDE00***@example.com", EideticRules.maskEmail("\uD83D\uDE00x@example.com"))
+    }
+
+    @Test
     fun maskTailKeepsOnlyLastFourCharacters() {
         assertEquals("****0123", EideticRules.maskTail("+15550100123"))
         assertEquals("****", EideticRules.maskTail("abc"))
