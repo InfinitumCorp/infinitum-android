@@ -11,6 +11,9 @@ interface CaptureRepository {
     fun setStatus(id: String, status: ReviewStatus)
     fun addStubCapture(kind: CaptureKind, place: String?)
 
+    /** Replaces everything with a saved list. */
+    fun restore(captures: List<Capture>)
+
     /** Drops every capture and review decision made this session. Called on sign-out. */
     fun reset()
 }
@@ -38,6 +41,10 @@ class FakeCaptureRepository : CaptureRepository {
                 status = ReviewStatus.New,
             )
         }
+    }
+
+    override fun restore(captures: List<Capture>) {
+        store.value = captures
     }
 
     /** Back to the demo set, so the next person on this device never sees the last person's captures. */

@@ -61,6 +61,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:auth"))
     implementation(project(":core:network"))
+    implementation(project(":core:persist"))
     implementation(project(":core:analytics"))
 
     testImplementation(libs.junit)

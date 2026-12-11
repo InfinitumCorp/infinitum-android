@@ -10,6 +10,9 @@ interface GnosisRepository {
     val findings: StateFlow<List<Finding>>
     fun setStatus(id: String, status: FindingStatus)
 
+    /** Applies saved statuses by finding id. Unknown ids are ignored. */
+    fun restore(statuses: Map<String, FindingStatus>)
+
     /** Drops every status change made this session. Called on sign-out. */
     fun reset()
 }
@@ -62,6 +65,10 @@ class FakeGnosisRepository : GnosisRepository {
 
     override fun setStatus(id: String, status: FindingStatus) {
         store.update { list -> list.map { if (it.id == id) it.copy(status = status) else it } }
+    }
+
+    override fun restore(statuses: Map<String, FindingStatus>) {
+        store.value = demoFindings().map { it.copy(status = statuses[it.id] ?: it.status) }
     }
 
     /** Back to the demo set, so the next person on this device never sees the last person's progress. */

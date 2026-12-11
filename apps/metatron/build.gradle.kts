@@ -66,6 +66,8 @@ dependencies {
     implementation(project(":core:ai"))
     implementation(project(":core:analytics"))
     implementation(project(":core:session"))
+    implementation(project(":core:persist"))
 
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

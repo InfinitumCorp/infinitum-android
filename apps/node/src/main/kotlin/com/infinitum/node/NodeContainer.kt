@@ -10,6 +10,8 @@ import com.infinitum.core.auth.AndroidSessionStore
 import com.infinitum.core.auth.CumulusIdAuth
 import com.infinitum.core.auth.HttpTokenExchanger
 import com.infinitum.core.network.HttpUrlConnectionClient
+import com.infinitum.core.persist.AccountGuard
+import com.infinitum.core.persist.AndroidOwnerStore
 
 /** Hand-wired dependency graph for Node. Demo networks only; consent is stored on the device. */
 class NodeContainer(context: Context) {
@@ -48,12 +50,17 @@ class NodeContainer(context: Context) {
         sharingDelegate = sharingDelegate,
     )
 
+    /** Asks consent again when a different account signs in, even if the last one never signed out. */
+    private val consentOwner = AccountGuard(AndroidOwnerStore(context), consent::reset)
+        .apply { bind(auth.state) }
+
     /**
      * Signs out and resets this device's consent answers to undecided, so the next person who
      * signs in here starts from "off" and is asked again instead of inheriting these answers.
      */
     fun signOut() {
         consent.reset()
+        consentOwner.forget()
         auth.signOut()
     }
 
