@@ -103,6 +103,8 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
     fun sealFile(purpose: String, fileId: String, sector: Long, plaintext: ByteArray): ByteArray {
         if (master == null) { warnOnce(); return plaintext }
         check(plaintext.size >= 16) { "XTS requires >= 16 bytes of data" }
+        // Fail before HKDF/allocation; Xts.crypt enforces the same IEEE 1619 cap.
+        if (plaintext.size > Xts.MAX_DATA_UNIT) throw Inf5Exception("file sector larger than ${Xts.MAX_DATA_UNIT} bytes")
         return Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),
             plaintext, Xts.tweakFromSector(sector))
     }

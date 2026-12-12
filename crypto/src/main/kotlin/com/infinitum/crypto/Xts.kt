@@ -11,6 +11,13 @@ import javax.crypto.spec.SecretKeySpec
  * (which are produced by OpenSSL via Node). XTS is NOT authenticated: Inf5.sealXts adds HMAC-SHA-512.
  */
 object Xts {
+    /**
+     * IEEE 1619-2018 / NIST SP 800-38E: one XTS data unit is at most 2^20 AES blocks (16 MiB).
+     * OpenSSL 3 (behind the TypeScript reference) refuses longer units, so anything larger
+     * sealed here could never be opened cross-platform. Callers split files into pages/sectors.
+     */
+    const val MAX_DATA_UNIT = (1 shl 20) * 16
+
     private fun aes(key: ByteArray, enc: Boolean) = Cipher.getInstance("AES/ECB/NoPadding").apply {
         init(if (enc) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
     }
@@ -27,6 +34,7 @@ object Xts {
         if (key.size != 64) throw Inf5Exception("XTS key must be 64 bytes")
         if (MessageDigest.isEqual(key.copyOfRange(0, 32), key.copyOfRange(32, 64))) throw Inf5Exception("XTS key halves are equal")
         if (tweak.size != 16 || data.size < 16) throw Inf5Exception("bad tweak/data length")
+        if (data.size > MAX_DATA_UNIT) throw Inf5Exception("XTS data unit exceeds $MAX_DATA_UNIT bytes; split into sectors")
         val c1 = aes(key.copyOfRange(0, 32), enc)
         var t = aes(key.copyOfRange(32, 64), true).doFinal(tweak)
         fun blk(src: ByteArray, off: Int, tw: ByteArray) = xor(c1.doFinal(xor(src, tw, off)), tw)
