@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import java.io.File
+import java.io.FileOutputStream
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -48,7 +49,11 @@ object Inf512MasterProvider {
 
     /** Device entry point: AndroidKeyStore-backed wrap key, or null when it cannot be provisioned. */
     fun getOrCreate(context: Context): ByteArray? = try {
-        Inf512MasterVault.getOrCreate(masterFile(context), keystoreWrap())
+        // keystoreWrap() is inside the lock too: two concurrent first runs would otherwise
+        // each generate the alias, and the second would orphan a master wrapped by the first.
+        synchronized(Inf512MasterVault) {
+            Inf512MasterVault.getOrCreate(masterFile(context), keystoreWrap())
+        }
     } catch (e: Exception) {
         Log.w(TAG, "inf512 master unavailable: ${e.javaClass.simpleName}: ${e.message}")
         null
@@ -100,12 +105,18 @@ object Inf512MasterProvider {
 
 /**
  * Wrap-persist-unwrap core over the IFM1 file layout. Pure JVM logic: all Android-specific
- * behaviour lives in [Inf512MasterProvider.keystoreWrap]. Thread safety: callers serialize
- * first access (typically from Application.onCreate); subsequent calls are lock-free reads.
+ * behaviour lives in [Inf512MasterProvider.keystoreWrap].
+ *
+ * Thread safety: [getOrCreate] is serialized within the process, so concurrent first access
+ * yields one master. It is not safe across multiple processes of the same app.
+ *
+ * Durability: the blob is written to a temp file, fsynced, then renamed into place. An
+ * existing master file is never overwritten or deleted, even when it is corrupt.
  */
 object Inf512MasterVault {
     val FILE_MAGIC = byteArrayOf(0x49, 0x46, 0x4d, 0x31) // "IFM1"
 
+    @Synchronized
     fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
         if (file.exists()) {
             val raw = file.readBytes()
@@ -114,7 +125,8 @@ object Inf512MasterVault {
             }
             val len = ((raw[4].toInt() and 0xff) shl 24) or ((raw[5].toInt() and 0xff) shl 16) or
                 ((raw[6].toInt() and 0xff) shl 8) or (raw[7].toInt() and 0xff)
-            if (len <= 0 || raw.size < 8 + len) throw Inf5Exception("corrupt master file length")
+            // Compare against the remaining size: `8 + len` can overflow on a corrupt header.
+            if (len <= 0 || len != raw.size - 8) throw Inf5Exception("corrupt master file length")
             val master = wrap.open(raw.copyOfRange(8, 8 + len))
             if (master.size != Inf5.MASTER_LEN) throw Inf5Exception("unwrapped master is not 64 bytes")
             return master
@@ -122,14 +134,22 @@ object Inf512MasterVault {
         val master = Inf5.randomMaster()
         val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
         if (!dir.exists() && !dir.mkdirs()) throw Inf5Exception("cannot create ${dir.name} dir")
-        val tmp = File(dir, "${file.name}.tmp")
         val blob = wrap.seal(master)
-        tmp.writeBytes(FILE_MAGIC + u32Be(blob.size) + blob)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            if (!tmp.renameTo(file)) throw Inf5Exception("cannot persist master")
-        }
+        persist(file, dir, FILE_MAGIC + u32Be(blob.size) + blob)
         return master
+    }
+
+    private fun persist(file: File, dir: File, content: ByteArray) {
+        val tmp = File.createTempFile(file.name, ".tmp", dir)
+        try {
+            FileOutputStream(tmp).use {
+                it.write(content)
+                it.fd.sync()
+            }
+            if (!tmp.renameTo(file)) throw Inf5Exception("cannot persist master")
+        } finally {
+            tmp.delete() // no-op after a successful rename
+        }
     }
 
     fun u32Be(v: Int): ByteArray =

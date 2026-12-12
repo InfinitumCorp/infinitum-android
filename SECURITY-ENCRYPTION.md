@@ -42,6 +42,8 @@ the primitives are not meant to be called directly by app modules.
   existing envelope under it — treat that as a data reset, migrating per-record only if the
   old master can still be recovered. There is deliberately no silent re-provision: if the
   stored blob cannot be unwrapped, provisioning returns null rather than minting a new key.
+- **Provisioning safety:** first-run provisioning is serialized within the process (not across
+  processes), and the master file is fsynced before being renamed into place.
 - **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
   logs ONE warning (`Inf512Master` tag). No behaviour change when no master is configured.
 
