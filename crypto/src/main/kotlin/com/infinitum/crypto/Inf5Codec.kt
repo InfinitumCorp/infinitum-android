@@ -35,11 +35,22 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
         private const val TAG = "Inf512Master"
         const val PRODUCT = "infinitum-android"
 
-        /** Standard entry point; provisioned master or plaintext fallback. */
+        /**
+         * Standard entry point; provisioned master or plaintext fallback.
+         *
+         * The master is copied, so a caller that later wipes or reuses its own array cannot
+         * silently change the key this codec seals under (which would make every envelope
+         * written afterwards unopenable). A master that is not exactly [Inf5.MASTER_LEN]
+         * bytes is rejected here with [Inf5Exception] instead of failing on every later call.
+         */
         fun create(masterProvider: () -> ByteArray?): Inf5Codec {
             val m = masterProvider()
-            if (m == null) Log.w(TAG, "inf512-v1: no master key configured; storing PLAINTEXT")
-            return Inf5Codec(m)
+            if (m == null) {
+                Log.w(TAG, "inf512-v1: no master key configured; storing PLAINTEXT")
+                return Inf5Codec(null)
+            }
+            if (m.size != Inf5.MASTER_LEN) throw Inf5Exception("master must be ${Inf5.MASTER_LEN} bytes")
+            return Inf5Codec(m.copyOf())
         }
     }
 
