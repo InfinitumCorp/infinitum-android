@@ -62,6 +62,10 @@ object Inf5 {
                 salt: ByteArray = ByteArray(SALT_LEN).also { rng.nextBytes(it) },
                 nonce: ByteArray = ByteArray(NONCE_LEN).also { rng.nextBytes(it) }): ByteArray {
         checkMaster(master)
+        // openGcm reads a fixed 32-byte salt and 12-byte nonce; any other length would
+        // seal fine (JCE GCM takes any IV size) but produce an envelope that can never be opened.
+        if (salt.size != SALT_LEN) throw Inf5Exception("salt must be $SALT_LEN bytes")
+        if (nonce.size != NONCE_LEN) throw Inf5Exception("nonce must be $NONCE_LEN bytes")
         val h = header(ALG_GCM)
         val key = hkdfSha512(master, salt, info, 32)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
