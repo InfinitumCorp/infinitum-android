@@ -71,6 +71,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
         if (data == null) return null
         if (master == null) { warnOnce(); return data }
         if (isInf5Envelope(data)) return data
+        rejectCorruptEnvelope(data) // never double-wrap a damaged envelope as "legacy"
         return seal(purpose, recordId, data, salt, nonce)
     }
 
@@ -78,6 +79,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
         if (envelope == null) return null
         if (master == null) { warnOnce(); return envelope } // legacy blob untouched
         if (!isInf5Envelope(envelope)) {
+            rejectCorruptEnvelope(envelope)
             // Pre-inf512 plaintext encountered while reading: return as-is so old rows still work;
             // the next write migrates them via migrateToGcm.
             return envelope
@@ -96,7 +98,11 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
 
     fun openFile(purpose: String, fileId: String, sector: Long, envelope: ByteArray): ByteArray {
         if (master == null) { warnOnce(); return envelope }
-        if (!isInf5Envelope(envelope)) return envelope // legacy file, migrated on next write by caller
+        if (!isInf5Envelope(envelope)) {
+            rejectCorruptEnvelope(envelope)
+            return envelope // legacy file, migrated on next write by caller
+        }
+        if (envelope.size < 8 + Inf5.SALT_LEN + Inf5.TWEAK_LEN) throw Inf5Exception("short")
         checkHeaderAlg(envelope, expected = Inf5.ALG_XTS)
         // The tweak is stored in the envelope; verify it matches the declared sector so a
         // sealed page cannot be silently reinterpreted at another offset.
@@ -117,6 +123,21 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
         parseHeaderAlg(b) != null
     } catch (_: Exception) {
         false
+    }
+
+    /**
+     * True when [b] starts with the INF5 magic followed by the v1 version byte, i.e. it was
+     * written by inf512 (or tampered with) but does NOT parse as a valid header. Such data must
+     * never be handed back as "legacy plaintext": that would return ciphertext as user data and
+     * let an attacker downgrade an envelope by flipping one header byte. A bare 4-byte "INF5"
+     * value is left alone because it is a plausible legacy plaintext.
+     */
+    internal fun looksLikeDamagedEnvelope(b: ByteArray): Boolean =
+        b.size >= 5 && b[0] == 0x49.toByte() && b[1] == 0x4e.toByte() && b[2] == 0x46.toByte() &&
+            b[3] == 0x35.toByte() && b[4].toInt() == 1 && !isInf5Envelope(b)
+
+    private fun rejectCorruptEnvelope(b: ByteArray) {
+        if (looksLikeDamagedEnvelope(b)) throw Inf5Exception("corrupt INF5 header")
     }
 
     private fun parseHeaderAlg(b: ByteArray): Int? {
