@@ -183,4 +183,30 @@ class ShareIntentParserTest {
         val family = "👨‍👩"
         assertEquals(family, ShareIntentParser.sanitizeText(family))
     }
+
+    @Test
+    fun balancedClosingBracketStaysPartOfTheLink() {
+        assertEquals(
+            "https://en.wikipedia.org/wiki/Mercury_(planet)",
+            ShareIntentParser.firstSafeLink("Read https://en.wikipedia.org/wiki/Mercury_(planet)"),
+        )
+        assertEquals(
+            "https://en.wikipedia.org/wiki/Mercury_(planet)",
+            ShareIntentParser.firstSafeLink("Read https://en.wikipedia.org/wiki/Mercury_(planet)."),
+        )
+        assertEquals(
+            "https://example.com/a?q=[1]",
+            ShareIntentParser.firstSafeLink("see https://example.com/a?q=[1]!"),
+        )
+    }
+
+    @Test
+    fun unmatchedClosingBracketsAroundALinkAreStripped() {
+        assertEquals(
+            "https://en.wikipedia.org/wiki/Mercury_(planet)",
+            ShareIntentParser.firstSafeLink("(about https://en.wikipedia.org/wiki/Mercury_(planet))."),
+        )
+        assertEquals("https://example.com/a", ShareIntentParser.firstSafeLink("[https://example.com/a]"))
+        assertEquals("https://example.com", ShareIntentParser.firstSafeLink("{https://example.com}),"))
+    }
 }

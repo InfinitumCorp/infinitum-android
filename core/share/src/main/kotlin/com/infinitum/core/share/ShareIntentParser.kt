@@ -34,7 +34,8 @@ object ShareIntentParser {
     const val MAX_LINK_CHARS = 2_048
 
     private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-    private val trailingPunctuation = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}')
+    private val trailingPunctuation = charArrayOf('.', ',', ';', ':', '!', '?')
+    private val closingToOpening = mapOf(')' to '(', ']' to '[', '}' to '{')
 
     /**
      * Decides what a share means.
@@ -101,14 +102,37 @@ object ShareIntentParser {
     /**
      * Returns the first http(s) URL in [text], with trailing sentence punctuation removed,
      * or null when there is none or it is too long or has no host.
+     *
+     * A closing bracket at the end is removed only when it has no partner inside the link, so
+     * "(see https://example.com/a)" drops the ")" but "https://en.wikipedia.org/wiki/Mercury_(planet)"
+     * keeps it and still opens the right page.
      */
     fun firstSafeLink(text: String): String? {
         if (text.isEmpty()) return null
         for (match in urlRegex.findAll(text)) {
-            val candidate = match.value.trimEnd(*trailingPunctuation)
+            val candidate = trimLinkEnd(match.value)
             if (isSafeHttpUrl(candidate)) return candidate
         }
         return null
+    }
+
+    private fun trimLinkEnd(raw: String): String {
+        var end = raw.length
+        while (end > 0) {
+            val last = raw[end - 1]
+            val opening = closingToOpening[last]
+            val strip = when {
+                last in trailingPunctuation -> true
+                opening != null -> {
+                    val body = raw.substring(0, end)
+                    body.count { it == last } > body.count { it == opening }
+                }
+                else -> false
+            }
+            if (!strip) break
+            end--
+        }
+        return raw.substring(0, end)
     }
 
     fun isSafeHttpUrl(url: String): Boolean {
