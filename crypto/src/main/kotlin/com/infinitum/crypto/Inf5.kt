@@ -20,6 +20,8 @@ object Inf5 {
     const val NONCE_LEN = 12
     const val TAG_LEN = 16
     const val TWEAK_LEN = 16
+    /** RFC 5869 output cap for HKDF-SHA-512: 255 * 64. */
+    const val HKDF_MAX_LEN = 255 * 64
     const val MAC_LEN = 64
     const val MASTER_LEN = 64
     private val rng = SecureRandom()
@@ -44,7 +46,11 @@ object Inf5 {
 
     /** HKDF-SHA-512 (RFC 5869) built on the platform HMAC. */
     fun hkdfSha512(ikm: ByteArray, salt: ByteArray, info: String, len: Int): ByteArray {
-        val prk = hmacSha512(salt, ikm)
+        // RFC 5869: L <= 255*HashLen. Past that the one-byte counter wraps to 0 and the
+        // output silently stops being HKDF, so refuse instead.
+        if (len < 0 || len > HKDF_MAX_LEN) throw Inf5Exception("HKDF length must be 0..$HKDF_MAX_LEN")
+        // RFC 5869: an absent salt means HashLen zero bytes (SecretKeySpec rejects an empty key).
+        val prk = hmacSha512(if (salt.isEmpty()) ByteArray(64) else salt, ikm)
         val out = java.io.ByteArrayOutputStream()
         var t = ByteArray(0)
         var i = 1
