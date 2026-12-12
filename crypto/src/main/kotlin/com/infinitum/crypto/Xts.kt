@@ -57,6 +57,10 @@ object Xts {
     fun seal(master: ByteArray, info: String, pt: ByteArray, tweak: ByteArray,
              salt: ByteArray = ByteArray(Inf5.SALT_LEN).also { java.security.SecureRandom().nextBytes(it) }): ByteArray {
         if (master.size != Inf5.MASTER_LEN) throw Inf5Exception("master must be 64 bytes")
+        // open() reads a fixed 32-byte salt and 16-byte tweak; reject anything else up front
+        // so we never write an envelope that cannot be opened.
+        if (salt.size != Inf5.SALT_LEN) throw Inf5Exception("salt must be ${Inf5.SALT_LEN} bytes")
+        if (tweak.size != Inf5.TWEAK_LEN) throw Inf5Exception("tweak must be ${Inf5.TWEAK_LEN} bytes")
         val okm = Inf5.hkdfSha512(master, salt, info, 128)
         val body = Inf5.header(Inf5.ALG_XTS) + salt + tweak + crypt(okm.copyOfRange(0, 64), tweak, pt, true)
         return body + Inf5.hmacSha512(okm.copyOfRange(64, 128), body + info.toByteArray(Charsets.UTF_8))
