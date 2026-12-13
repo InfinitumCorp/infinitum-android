@@ -1,0 +1,4 @@
+# Scripts must keep the line endings their interpreter expects, on every checkout.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

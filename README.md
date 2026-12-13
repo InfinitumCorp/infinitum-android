@@ -9,10 +9,16 @@ Multi-module Gradle project (Kotlin + Jetpack Compose, minSdk 26) for Infinitum 
 
 ## Build
 
+Needs JDK 17+ and an Android SDK (platform 35; set `ANDROID_HOME` or `sdk.dir` in `local.properties`).
+
 ```
-gradlew.bat build                # all modules, both variants
-gradlew.bat :crypto:testDebugUnitTest
-gradlew.bat :app:assembleDebug
+./gradlew build                  # all modules, both variants (Windows: gradlew.bat)
+./gradlew :crypto:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
-See PROGRESS.md for status.
+The wrapper verifies the Gradle distribution against `distributionSha256Sum` in
+`gradle/wrapper/gradle-wrapper.properties`. When upgrading Gradle, update the URL and the checksum
+together, using the value published at https://gradle.org/release-checksums/.
+
+Security scope is documented in `SECURITY-ENCRYPTION.md`.
