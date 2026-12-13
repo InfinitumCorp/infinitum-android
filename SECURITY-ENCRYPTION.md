@@ -45,6 +45,10 @@ the primitives are not meant to be called directly by app modules.
 - **Provisioning safety:** first-run provisioning is serialized across threads and, with a file
   lock (`<filesDir>/inf512.lock`), across processes of the app; the master file is fsynced before
   being renamed into place.
+- **Backup and device transfer:** the host app sets `allowBackup="false"` and, for Android 12+,
+  `app/src/main/res/xml/data_extraction_rules.xml`, which excludes all app data from cloud backup
+  and device-to-device transfer. A copied `master.bin` could not be unwrapped on another device
+  and would leave that install in the plaintext fallback. Any new app module needs the same rules.
 - **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
   logs ONE warning (`Inf512Master` tag). Reading an already-sealed INF5 envelope in this state
   throws `Inf5Exception` instead of returning ciphertext as data; `migrateToGcm` leaves it untouched.
@@ -54,6 +58,9 @@ the primitives are not meant to be called directly by app modules.
 - Transport/TLS and network traffic at large — out of scope here.
 - Searchable fields: anything you need to query in SQL stays plaintext; GCM envelopes are
   opaque. Derive purpose-specific subkeys via `Inf5.hkdfSha512` if needed later.
+- Tampered magic bytes: legacy pass-through means a blob that no longer starts with `INF5` is
+  treated as plaintext by `open`/`openFile`, so the caller gets the raw bytes (never decrypted
+  data). Damage to any single byte of version/alg/kdf/flags is rejected.
 - Cross-envelope rollback/reordering: HMAC authenticates each envelope; an attacker with
   write access can still swap two whole valid envelopes. Bind ids into info and keep a
   manifest if that matters to a given product module.

@@ -56,6 +56,22 @@ class Inf5CorruptHeaderTest {
         expectThrow("open short body") { c.open("notes", "n-1", gcmEnv().copyOf(20)) }
     }
 
+    @Test fun tamperedVersionByte_isNeverReturnedAsPlaintext() {
+        val noMaster = Inf5Codec.create { null }
+        val gcm = gcmEnv()
+        val xts = xtsEnv()
+        for (v in 0..255) {
+            if (v == 1) continue // the genuine version
+            val g = gcm.copyOf().also { it[4] = v.toByte() }
+            val x = xts.copyOf().also { it[4] = v.toByte() }
+            expectThrow("open ver=$v") { c.open("notes", "n-1", g) }
+            expectThrow("migrate ver=$v") { c.migrateToGcm("notes", "n-1", g) }
+            expectThrow("openFile ver=$v") { c.openFile("files", "f-1", 3, x) }
+            expectThrow("no-master open ver=$v") { noMaster.open("notes", "n-1", g) }
+            expectThrow("no-master openFile ver=$v") { noMaster.openFile("files", "f-1", 3, x) }
+        }
+    }
+
     @Test fun genuineLegacyPlaintext_stillPassesThrough() {
         for (s in listOf("INF5", "INF5 release notes", "hello", "")) {
             val b = s.toByteArray()

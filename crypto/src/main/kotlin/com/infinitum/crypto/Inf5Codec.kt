@@ -188,15 +188,19 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
     }
 
     /**
-     * True when [b] starts with the INF5 magic followed by the v1 version byte, i.e. it was
-     * written by inf512 (or tampered with) but does NOT parse as a valid header. Such data must
-     * never be handed back as "legacy plaintext": that would return@live ciphertext as user data and
-     * let an attacker downgrade an envelope by flipping one header byte. A bare 4-byte "INF5"
-     * value is left alone because it is a plausible legacy plaintext.
+     * True when [b] starts with the INF5 magic and was evidently written by inf512 (the v1
+     * version byte, or the v1 kdf and flags bytes) but does NOT parse as a valid header. Such
+     * data must never be handed back as "legacy plaintext": that would return ciphertext as
+     * user data and let an attacker downgrade an envelope by flipping one header byte. Checking
+     * kdf/flags as well covers a changed version byte. A bare "INF5" value or text such as
+     * "INF5 release notes" is left alone because it is a plausible legacy plaintext.
      */
-    internal fun looksLikeDamagedEnvelope(b: ByteArray): Boolean =
-        b.size >= 5 && b[0] == 0x49.toByte() && b[1] == 0x4e.toByte() && b[2] == 0x46.toByte() &&
-            b[3] == 0x35.toByte() && b[4].toInt() == 1 && !isInf5Envelope(b)
+    internal fun looksLikeDamagedEnvelope(b: ByteArray): Boolean {
+        if (b.size < 5 || b[0] != 0x49.toByte() || b[1] != 0x4e.toByte() || b[2] != 0x46.toByte() ||
+            b[3] != 0x35.toByte() || isInf5Envelope(b)) return false
+        return b[4].toInt() == 1 ||
+            (b.size >= Inf5.HEADER_LEN && b[6].toInt() == 1 && b[7].toInt() == 0)
+    }
 
     private fun rejectCorruptEnvelope(b: ByteArray) {
         if (looksLikeDamagedEnvelope(b)) throw Inf5Exception("corrupt INF5 header")
