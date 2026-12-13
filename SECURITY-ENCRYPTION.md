@@ -45,6 +45,10 @@ the primitives are not meant to be called directly by app modules.
 - **Provisioning safety:** first-run provisioning is serialized across threads and, with a file
   lock (`<filesDir>/inf512.lock`), across processes of the app; the master file is fsynced before
   being renamed into place.
+- **Backup and device transfer:** the host app sets `allowBackup="false"` and, for Android 12+,
+  `app/src/main/res/xml/data_extraction_rules.xml`, which excludes all app data from cloud backup
+  and device-to-device transfer. A copied `master.bin` could not be unwrapped on another device
+  and would leave that install in the plaintext fallback. Any new app module needs the same rules.
 - **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
   logs ONE warning (`Inf512Master` tag). Reading an already-sealed INF5 envelope in this state
   throws `Inf5Exception` instead of returning ciphertext as data; `migrateToGcm` leaves it untouched.
