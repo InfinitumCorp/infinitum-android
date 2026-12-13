@@ -26,7 +26,7 @@ import kotlin.concurrent.write
  * ciphertext must never be returned as data. A null plaintext stays null through every path.
  *
  * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
- * '|' in an id, closed codec) is an [Inf5Exception]; no IllegalStateException /
+ * '|' or an unpaired surrogate in a purpose/id, closed codec) is an [Inf5Exception]; no IllegalStateException /
  * IllegalArgumentException / AEADBadTagException leaks to callers.
  *
  * This class never returns partial state: any authentication failure throws [Inf5Exception]
@@ -94,33 +94,58 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         }
     }
 
+    /**
+     * HKDF info for one record. An unpaired surrogate has no UTF-8 encoding and would be
+     * replaced by '?', giving distinct ids the same key, so it is rejected. The check lives
+     * here because [Inf5] is vendored unmodified.
+     */
+    private fun bindingInfo(purpose: String, id: String): String {
+        val utf8 = Charsets.UTF_8.newEncoder()
+        if (!utf8.canEncode(purpose) || !utf8.canEncode(id)) {
+            throw Inf5Exception("unpaired surrogate not allowed in info fields")
+        }
+        return Inf5.info(PRODUCT, purpose, id)
+    }
+
     // ------------------------------------------------------------------ GCM
 
-    fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray? = null,
-             nonce: ByteArray? = null): ByteArray? = live { sealLocked(purpose, recordId, plaintext, salt, nonce) }
+    /** Seals under a fresh random salt and nonce. */
+    fun seal(purpose: String, recordId: String, plaintext: ByteArray?): ByteArray? =
+        live { sealLocked(purpose, recordId, plaintext, null) }
+
+    /**
+     * Deterministic seal for test vectors only. Module-internal because reusing a salt and nonce
+     * under one master and info repeats a GCM (key, nonce) pair.
+     */
+    internal fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray,
+                      nonce: ByteArray): ByteArray? =
+        live { sealLocked(purpose, recordId, plaintext, salt to nonce) }
 
     /** Caller must hold the read lock (via [live]). */
-    private fun sealLocked(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray?,
-                           nonce: ByteArray?): ByteArray? {
+    private fun sealLocked(purpose: String, recordId: String, plaintext: ByteArray?,
+                           fixed: Pair<ByteArray, ByteArray>?): ByteArray? {
         if (plaintext == null) return null
         if (master == null) { warnOnce(); return plaintext }
-        val info = Inf5.info(PRODUCT, purpose, recordId)
-        return if (salt == null || nonce == null) Inf5.sealGcm(master, info, plaintext)
-        else Inf5.sealGcm(master, info, plaintext, salt, nonce)
+        val info = bindingInfo(purpose, recordId)
+        return if (fixed == null) Inf5.sealGcm(master, info, plaintext)
+        else Inf5.sealGcm(master, info, plaintext, fixed.first, fixed.second)
     }
 
     /**
      * Migrates legacy data: plaintext in -> sealed envelope out; already-sealed INF5
-     * envelope in -> returned untouched; null -> null. Throws on envelopes that fail
-     * authentication under this master/info.
+     * envelope in -> returned untouched; null -> null. A valid header is NOT authenticated
+     * here ([open] does that); a damaged header throws.
      */
-    fun migrateToGcm(purpose: String, recordId: String, data: ByteArray?, salt: ByteArray? = null,
-                     nonce: ByteArray? = null): ByteArray? = live {
-        if (data == null) return@live null
-        if (master == null) { warnOnce(); return@live data }
-        if (isInf5Envelope(data)) return@live data
+    fun migrateToGcm(purpose: String, recordId: String, data: ByteArray?): ByteArray? =
+        live { migrateLocked(purpose, recordId, data) }
+
+    /** Caller must hold the read lock (via [live]). */
+    private fun migrateLocked(purpose: String, recordId: String, data: ByteArray?): ByteArray? {
+        if (data == null) return null
+        if (master == null) { warnOnce(); return data }
+        if (isInf5Envelope(data)) return data
         rejectCorruptEnvelope(data) // never double-wrap a damaged envelope as "legacy"
-        return@live sealLocked(purpose, recordId, data, salt, nonce)
+        return sealLocked(purpose, recordId, data, null)
     }
 
     fun open(purpose: String, recordId: String, envelope: ByteArray?): ByteArray? = live {
@@ -132,7 +157,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             // the next write migrates them via migrateToGcm.
             return@live envelope
         }
-        return@live Inf5.openGcm(master, Inf5.info(PRODUCT, purpose, recordId), envelope)
+        return@live Inf5.openGcm(master, bindingInfo(purpose, recordId), envelope)
     }
 
     // ------------------------------------------------------------------ XTS+HMAC (files / DB pages)
@@ -143,7 +168,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         if (plaintext.size < 16) throw Inf5Exception("XTS requires >= 16 bytes of data")
         // Fail before HKDF/allocation; Xts.crypt enforces the same IEEE 1619 cap.
         if (plaintext.size > Xts.MAX_DATA_UNIT) throw Inf5Exception("file sector larger than ${Xts.MAX_DATA_UNIT} bytes")
-        return@live Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),
+        return@live Xts.seal(master, bindingInfo(purpose, fileId),
             plaintext, Xts.tweakFromSector(sector))
     }
 
@@ -161,7 +186,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         if (!storedTweak.contentEquals(Xts.tweakFromSector(sector))) {
             throw Inf5Exception("sector mismatch")
         }
-        return@live Xts.open(master, Inf5.info(PRODUCT, purpose, fileId), envelope)
+        return@live Xts.open(master, bindingInfo(purpose, fileId), envelope)
     }
 
     /**
