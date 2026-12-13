@@ -47,6 +47,8 @@ take no salt or nonce: every envelope gets a fresh random pair, so app code cann
   existing envelope under it — treat that as a data reset, migrating per-record only if the
   old master can still be recovered. There is deliberately no silent re-provision: if the
   stored blob cannot be unwrapped, provisioning returns null rather than minting a new key.
+  The same applies to the wrap key: it is generated only while no `master.bin` exists, so a failed
+  alias lookup never replaces the key an existing master is wrapped under.
 - **Provisioning safety:** first-run provisioning is serialized across threads and, with a file
   lock (`<filesDir>/inf512.lock`), across processes of the app; the master file is fsynced before
   being renamed into place.

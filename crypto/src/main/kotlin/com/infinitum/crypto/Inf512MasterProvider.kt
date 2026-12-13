@@ -55,7 +55,7 @@ object Inf512MasterProvider {
         // master wrapped by the first.
         val file = masterFile(context)
         Inf512MasterVault.withCreationLock(file) {
-            Inf512MasterVault.getOrCreate(file, keystoreWrap())
+            Inf512MasterVault.getOrCreate(file, keystoreWrap(file))
         }
     } catch (e: Exception) {
         Log.w(TAG, "inf512 master unavailable: ${e.javaClass.simpleName}: ${e.message}")
@@ -71,10 +71,10 @@ object Inf512MasterProvider {
 
     // -------------------------------------------------------- AndroidKeyStore glue
 
-    private fun keystoreWrap(): KeyWrap {
+    private fun keystoreWrap(file: File): KeyWrap {
         val keystore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val secret = (keystore.getEntry(WRAP_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
-            ?: generateWrapKey(keystore)
+        val existing = (keystore.getEntry(WRAP_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        val secret = selectWrapKey(file, existing) { generateWrapKey(keystore) }
         return object : KeyWrap {
             override fun seal(plaintext: ByteArray): ByteArray {
                 val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -88,6 +88,17 @@ object Inf512MasterProvider {
                 return c.doFinal(wrapped, 12, wrapped.size - 12)
             }
         }
+    }
+
+    /**
+     * The [existing] wrap key, or a generated one only while no master has been persisted.
+     * Generating under an alias replaces whatever it held, so doing that next to an existing
+     * master (whose lookup may have failed only for this launch) would lose the master for good.
+     */
+    internal fun selectWrapKey(file: File, existing: SecretKey?, generate: () -> SecretKey): SecretKey {
+        if (existing != null) return existing
+        if (file.exists()) throw Inf5Exception("wrap key unavailable for existing master")
+        return generate()
     }
 
     private fun generateWrapKey(keystore: KeyStore): SecretKey {
