@@ -68,6 +68,10 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         private const val TAG = "Inf512Master"
         const val PRODUCT = "infinitum-android"
 
+        /** Largest envelope [sealFile] produces: header, salt, tweak, one full data unit, MAC. */
+        private const val MAX_FILE_ENVELOPE =
+            Inf5.HEADER_LEN + Inf5.SALT_LEN + Inf5.TWEAK_LEN + Xts.MAX_DATA_UNIT + Inf5.MAC_LEN
+
         /**
          * Standard entry point; provisioned master or plaintext fallback.
          *
@@ -179,6 +183,9 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             return@live envelope // legacy file, migrated on next write by caller
         }
         if (envelope.size < 8 + Inf5.SALT_LEN + Inf5.TWEAK_LEN) throw Inf5Exception("short")
+        // Reject what sealFile cannot have written before Xts.open copies and MACs it: the
+        // OutOfMemoryError from a huge planted file would escape callers' Inf5Exception handling.
+        if (envelope.size > MAX_FILE_ENVELOPE) throw Inf5Exception("file envelope too large")
         checkHeaderAlg(envelope, expected = Inf5.ALG_XTS)
         // The tweak is stored in the envelope; verify it matches the declared sector so a
         // sealed page cannot be silently reinterpreted at another offset.

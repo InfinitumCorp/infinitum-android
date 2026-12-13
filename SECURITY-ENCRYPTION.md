@@ -29,6 +29,10 @@ either would let two different records derive the same key. Its public `seal` an
 take no salt or nonce: every envelope gets a fresh random pair, so app code cannot repeat a GCM
 (key, nonce) pair. Fixed values are module-internal, for test vectors.
 
+`sealFile` takes at most 16 MiB per data unit (split larger files into sectors), and `openFile`
+rejects an INF5 envelope larger than `sealFile` can produce before copying or authenticating it.
+The caller has already read the blob by then, so bound file reads on the caller side too.
+
 ## Tests (all must stay green)
 
 - Known-answer vectors against the frozen JSON (SHA-512, HMAC-SHA-512, HKDF, GCM envelopes,
