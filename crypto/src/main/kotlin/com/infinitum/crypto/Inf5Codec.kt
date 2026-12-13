@@ -21,8 +21,9 @@ import kotlin.concurrent.write
  * `migrateToGcm`). Only call it on data you know is legacy or current.
  *
  * Fallback: constructed without a master (provisioning failed), every method stores/returns
- * plaintext unchanged and logs ONE warning — no behaviour change when no master key is
- * configured. A null plaintext stays null through every path.
+ * plaintext unchanged and logs ONE warning. The one exception: [open]/[openFile] throw
+ * [Inf5Exception] for an INF5 envelope (intact or damaged), because it cannot be opened and
+ * ciphertext must never be returned as data. A null plaintext stays null through every path.
  *
  * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
  * '|' in an id, closed codec) is an [Inf5Exception]; no IllegalStateException /
@@ -124,7 +125,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
 
     fun open(purpose: String, recordId: String, envelope: ByteArray?): ByteArray? = live {
         if (envelope == null) return@live null
-        if (master == null) { warnOnce(); return@live envelope } // legacy blob untouched
+        if (master == null) return@live passThroughUnsealed(envelope)
         if (!isInf5Envelope(envelope)) {
             rejectCorruptEnvelope(envelope)
             // Pre-inf512 plaintext encountered while reading: return as-is so old rows still work;
@@ -147,7 +148,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
     }
 
     fun openFile(purpose: String, fileId: String, sector: Long, envelope: ByteArray): ByteArray = live {
-        if (master == null) { warnOnce(); return@live envelope }
+        if (master == null) return@live passThroughUnsealed(envelope)
         if (!isInf5Envelope(envelope)) {
             rejectCorruptEnvelope(envelope)
             return@live envelope // legacy file, migrated on next write by caller
@@ -161,6 +162,17 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             throw Inf5Exception("sector mismatch")
         }
         return@live Xts.open(master, Inf5.info(PRODUCT, purpose, fileId), envelope)
+    }
+
+    /**
+     * Read path without a master: legacy/plaintext blobs pass through. An envelope sealed on an
+     * earlier launch cannot be opened, and its ciphertext must not be handed back as user data.
+     */
+    private fun passThroughUnsealed(blob: ByteArray): ByteArray {
+        if (isInf5Envelope(blob)) throw Inf5Exception("no master key")
+        rejectCorruptEnvelope(blob)
+        warnOnce()
+        return blob
     }
 
     private fun checkHeaderAlg(env: ByteArray, expected: Int) {
