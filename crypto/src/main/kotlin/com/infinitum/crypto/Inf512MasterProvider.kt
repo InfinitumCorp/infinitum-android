@@ -116,10 +116,21 @@ object Inf512MasterProvider {
 object Inf512MasterVault {
     val FILE_MAGIC = byteArrayOf(0x49, 0x46, 0x4d, 0x31) // "IFM1"
 
+    /**
+     * Upper bound on a master file we are willing to read. A genuine IFM1 file is
+     * 8 + 12 (IV) + 64 (master) + 16 (tag) = 100 bytes; 4 KiB leaves room for other wraps
+     * while keeping a corrupt or planted multi-GB file from exhausting the heap (an
+     * OutOfMemoryError is not an Exception and would escape the provider's fallback).
+     */
+    const val MAX_FILE_LEN = 4096L
+
     @Synchronized
     fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
         if (file.exists()) {
+            if (!file.isFile) throw Inf5Exception("master path is not a regular file")
+            if (file.length() > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
             val raw = file.readBytes()
+            if (raw.size > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
             if (raw.size <= 8 || !raw.copyOfRange(0, 4).contentEquals(FILE_MAGIC)) {
                 throw Inf5Exception("corrupt master file magic")
             }
@@ -128,14 +139,23 @@ object Inf512MasterVault {
             // Compare against the remaining size: `8 + len` can overflow on a corrupt header.
             if (len <= 0 || len != raw.size - 8) throw Inf5Exception("corrupt master file length")
             val master = wrap.open(raw.copyOfRange(8, 8 + len))
-            if (master.size != Inf5.MASTER_LEN) throw Inf5Exception("unwrapped master is not 64 bytes")
+            if (master.size != Inf5.MASTER_LEN) {
+                master.fill(0) // whatever the wrap produced, it is key material we will not use
+                throw Inf5Exception("unwrapped master is not 64 bytes")
+            }
             return master
         }
-        val master = Inf5.randomMaster()
         val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
         if (!dir.exists() && !dir.mkdirs()) throw Inf5Exception("cannot create ${dir.name} dir")
-        val blob = wrap.seal(master)
-        persist(file, dir, FILE_MAGIC + u32Be(blob.size) + blob)
+        val master = Inf5.randomMaster()
+        try {
+            val blob = wrap.seal(master)
+            persist(file, dir, FILE_MAGIC + u32Be(blob.size) + blob)
+        } catch (t: Throwable) {
+            // Not persisted, so never returned: wipe it rather than leave it for the GC.
+            master.fill(0)
+            throw t
+        }
         return master
     }
 
