@@ -45,7 +45,8 @@ the primitives are not meant to be called directly by app modules.
 - **Provisioning safety:** first-run provisioning is serialized within the process (not across
   processes), and the master file is fsynced before being renamed into place.
 - **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
-  logs ONE warning (`Inf512Master` tag). No behaviour change when no master is configured.
+  logs ONE warning (`Inf512Master` tag). Reading an already-sealed INF5 envelope in this state
+  throws `Inf5Exception` instead of returning ciphertext as data; `migrateToGcm` leaves it untouched.
 
 ## What is deliberately NOT covered
 
