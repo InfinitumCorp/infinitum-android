@@ -1,6 +1,9 @@
 package com.infinitum.crypto
 
 import android.util.Log
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * inf512-v1 codec facade for infinitum-android.
@@ -21,15 +24,44 @@ import android.util.Log
  * plaintext unchanged and logs ONE warning — no behaviour change when no master key is
  * configured. A null plaintext stays null through every path.
  *
+ * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
+ * '|' in an id, closed codec) is an [Inf5Exception]; no IllegalStateException /
+ * IllegalArgumentException / AEADBadTagException leaks to callers.
+ *
  * This class never returns partial state: any authentication failure throws [Inf5Exception]
  * from [open]/[openFile]/[migrateToGcm]; callers must treat that as "data lost", not as
- * "return it unauthenticated".
+ * "return@live it unauthenticated".
+ *
+ * Lifetime: the codec owns a private copy of the master. [close] zeroes that copy; every
+ * later call throws [Inf5Exception] ("codec closed") instead of silently sealing under an
+ * all-zero key or falling back to plaintext. Operations hold a read lock and [close] takes
+ * the write lock, so closing never wipes the key underneath an in-flight seal/open.
  */
-class Inf5Codec private constructor(private val master: ByteArray?) {
+class Inf5Codec private constructor(private val master: ByteArray?) : AutoCloseable {
 
     @Volatile private var warned = false
+    @Volatile private var closed = false
+    private val lock = ReentrantReadWriteLock()
 
-    val enabled: Boolean get() = master != null
+    val enabled: Boolean get() = master != null && !closed
+
+    /** True once [close] has run; the codec can no longer seal or open anything. */
+    val isClosed: Boolean get() = closed
+
+    /** Zeroes the codec's master copy. Idempotent. */
+    override fun close() {
+        lock.write {
+            if (closed) return
+            closed = true
+            master?.fill(0)
+        }
+    }
+
+    /** Runs [block] under the read lock after checking the codec is still open. */
+    private inline fun <T> live(block: () -> T): T = lock.read {
+        if (closed) throw Inf5Exception("codec closed")
+        block()
+    }
 
     companion object {
         private const val TAG = "Inf512Master"
@@ -64,7 +96,11 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
     // ------------------------------------------------------------------ GCM
 
     fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray? = null,
-             nonce: ByteArray? = null): ByteArray? {
+             nonce: ByteArray? = null): ByteArray? = live { sealLocked(purpose, recordId, plaintext, salt, nonce) }
+
+    /** Caller must hold the read lock (via [live]). */
+    private fun sealLocked(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray?,
+                           nonce: ByteArray?): ByteArray? {
         if (plaintext == null) return null
         if (master == null) { warnOnce(); return plaintext }
         val info = Inf5.info(PRODUCT, purpose, recordId)
@@ -78,42 +114,43 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
      * authentication under this master/info.
      */
     fun migrateToGcm(purpose: String, recordId: String, data: ByteArray?, salt: ByteArray? = null,
-                     nonce: ByteArray? = null): ByteArray? {
-        if (data == null) return null
-        if (master == null) { warnOnce(); return data }
-        if (isInf5Envelope(data)) return data
+                     nonce: ByteArray? = null): ByteArray? = live {
+        if (data == null) return@live null
+        if (master == null) { warnOnce(); return@live data }
+        if (isInf5Envelope(data)) return@live data
         rejectCorruptEnvelope(data) // never double-wrap a damaged envelope as "legacy"
-        return seal(purpose, recordId, data, salt, nonce)
+        return@live sealLocked(purpose, recordId, data, salt, nonce)
     }
 
-    fun open(purpose: String, recordId: String, envelope: ByteArray?): ByteArray? {
-        if (envelope == null) return null
-        if (master == null) { warnOnce(); return envelope } // legacy blob untouched
+    fun open(purpose: String, recordId: String, envelope: ByteArray?): ByteArray? = live {
+        if (envelope == null) return@live null
+        if (master == null) { warnOnce(); return@live envelope } // legacy blob untouched
         if (!isInf5Envelope(envelope)) {
             rejectCorruptEnvelope(envelope)
             // Pre-inf512 plaintext encountered while reading: return as-is so old rows still work;
             // the next write migrates them via migrateToGcm.
-            return envelope
+            return@live envelope
         }
-        return Inf5.openGcm(master, Inf5.info(PRODUCT, purpose, recordId), envelope)
+        return@live Inf5.openGcm(master, Inf5.info(PRODUCT, purpose, recordId), envelope)
     }
 
     // ------------------------------------------------------------------ XTS+HMAC (files / DB pages)
 
-    fun sealFile(purpose: String, fileId: String, sector: Long, plaintext: ByteArray): ByteArray {
-        if (master == null) { warnOnce(); return plaintext }
-        check(plaintext.size >= 16) { "XTS requires >= 16 bytes of data" }
+    fun sealFile(purpose: String, fileId: String, sector: Long, plaintext: ByteArray): ByteArray = live {
+        if (master == null) { warnOnce(); return@live plaintext }
+        // Inf5Exception (not IllegalStateException) so codec callers catch one error type.
+        if (plaintext.size < 16) throw Inf5Exception("XTS requires >= 16 bytes of data")
         // Fail before HKDF/allocation; Xts.crypt enforces the same IEEE 1619 cap.
         if (plaintext.size > Xts.MAX_DATA_UNIT) throw Inf5Exception("file sector larger than ${Xts.MAX_DATA_UNIT} bytes")
-        return Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),
+        return@live Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),
             plaintext, Xts.tweakFromSector(sector))
     }
 
-    fun openFile(purpose: String, fileId: String, sector: Long, envelope: ByteArray): ByteArray {
-        if (master == null) { warnOnce(); return envelope }
+    fun openFile(purpose: String, fileId: String, sector: Long, envelope: ByteArray): ByteArray = live {
+        if (master == null) { warnOnce(); return@live envelope }
         if (!isInf5Envelope(envelope)) {
             rejectCorruptEnvelope(envelope)
-            return envelope // legacy file, migrated on next write by caller
+            return@live envelope // legacy file, migrated on next write by caller
         }
         if (envelope.size < 8 + Inf5.SALT_LEN + Inf5.TWEAK_LEN) throw Inf5Exception("short")
         checkHeaderAlg(envelope, expected = Inf5.ALG_XTS)
@@ -123,7 +160,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
         if (!storedTweak.contentEquals(Xts.tweakFromSector(sector))) {
             throw Inf5Exception("sector mismatch")
         }
-        return Xts.open(master, Inf5.info(PRODUCT, purpose, fileId), envelope)
+        return@live Xts.open(master, Inf5.info(PRODUCT, purpose, fileId), envelope)
     }
 
     private fun checkHeaderAlg(env: ByteArray, expected: Int) {
@@ -141,7 +178,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) {
     /**
      * True when [b] starts with the INF5 magic followed by the v1 version byte, i.e. it was
      * written by inf512 (or tampered with) but does NOT parse as a valid header. Such data must
-     * never be handed back as "legacy plaintext": that would return ciphertext as user data and
+     * never be handed back as "legacy plaintext": that would return@live ciphertext as user data and
      * let an attacker downgrade an envelope by flipping one header byte. A bare 4-byte "INF5"
      * value is left alone because it is a plausible legacy plaintext.
      */

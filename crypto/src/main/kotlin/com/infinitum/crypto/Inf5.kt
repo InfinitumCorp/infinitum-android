@@ -53,14 +53,26 @@ object Inf5 {
         if (len < 0 || len > HKDF_MAX_LEN) throw Inf5Exception("HKDF length must be 0..$HKDF_MAX_LEN")
         // RFC 5869: an absent salt means HashLen zero bytes (SecretKeySpec rejects an empty key).
         val prk = hmacSha512(if (salt.isEmpty()) ByteArray(64) else salt, ikm)
-        val out = java.io.ByteArrayOutputStream()
+        val infoBytes = info.toByteArray(Charsets.UTF_8)
+        // Fill a plain array (not a ByteArrayOutputStream, whose internal buffer cannot be
+        // wiped) and zero the PRK and every intermediate T(i) before returning.
+        val out = ByteArray(len)
         var t = ByteArray(0)
-        var i = 1
-        while (out.size() < len) {
-            t = hmacSha512(prk, t + info.toByteArray(Charsets.UTF_8) + byteArrayOf(i.toByte()))
-            out.write(t); i++
+        try {
+            var pos = 0
+            var i = 1
+            while (pos < len) {
+                val input = t + infoBytes + byteArrayOf(i.toByte())
+                val next = hmacSha512(prk, input)
+                input.fill(0); t.fill(0); t = next
+                val n = minOf(t.size, len - pos)
+                t.copyInto(out, pos, 0, n)
+                pos += n; i++
+            }
+            return out
+        } finally {
+            prk.fill(0); t.fill(0)
         }
-        return out.toByteArray().copyOf(len)
     }
 
     fun randomMaster() = ByteArray(MASTER_LEN).also { rng.nextBytes(it) }
@@ -76,10 +88,14 @@ object Inf5 {
         if (nonce.size != NONCE_LEN) throw Inf5Exception("nonce must be $NONCE_LEN bytes")
         val h = header(ALG_GCM)
         val key = hkdfSha512(master, salt, info, 32)
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
-        c.updateAAD(h + info.toByteArray(Charsets.UTF_8))
-        return h + salt + nonce + c.doFinal(pt) // JCE appends the tag
+        try {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+            c.updateAAD(h + info.toByteArray(Charsets.UTF_8))
+            return h + salt + nonce + c.doFinal(pt) // JCE appends the tag
+        } finally {
+            key.fill(0) // SecretKeySpec cloned it; wipe our copy of the derived key
+        }
     }
 
     fun openGcm(master: ByteArray, info: String, env: ByteArray): ByteArray {
@@ -87,9 +103,13 @@ object Inf5 {
         if (env.size < HEADER_LEN + SALT_LEN + NONCE_LEN + TAG_LEN) throw Inf5Exception("short")
         val salt = env.copyOfRange(8, 40); val nonce = env.copyOfRange(40, 52)
         val key = hkdfSha512(master, salt, info, 32)
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
-        c.updateAAD(env.copyOfRange(0, HEADER_LEN) + info.toByteArray(Charsets.UTF_8))
-        try { return c.doFinal(env, 52, env.size - 52) } catch (e: Exception) { throw Inf5Exception("authentication failed") }
+        try {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+            c.updateAAD(env.copyOfRange(0, HEADER_LEN) + info.toByteArray(Charsets.UTF_8))
+            try { return c.doFinal(env, 52, env.size - 52) } catch (e: Exception) { throw Inf5Exception("authentication failed") }
+        } finally {
+            key.fill(0)
+        }
     }
 }
