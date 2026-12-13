@@ -26,7 +26,7 @@ import kotlin.concurrent.write
  * ciphertext must never be returned as data. A null plaintext stays null through every path.
  *
  * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
- * '|' in an id, closed codec) is an [Inf5Exception]; no IllegalStateException /
+ * '|' or an unpaired surrogate in a purpose/id, closed codec) is an [Inf5Exception]; no IllegalStateException /
  * IllegalArgumentException / AEADBadTagException leaks to callers.
  *
  * This class never returns partial state: any authentication failure throws [Inf5Exception]
@@ -94,6 +94,19 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         }
     }
 
+    /**
+     * HKDF info for one record. An unpaired surrogate has no UTF-8 encoding and would be
+     * replaced by '?', giving distinct ids the same key, so it is rejected. The check lives
+     * here because [Inf5] is vendored unmodified.
+     */
+    private fun bindingInfo(purpose: String, id: String): String {
+        val utf8 = Charsets.UTF_8.newEncoder()
+        if (!utf8.canEncode(purpose) || !utf8.canEncode(id)) {
+            throw Inf5Exception("unpaired surrogate not allowed in info fields")
+        }
+        return Inf5.info(PRODUCT, purpose, id)
+    }
+
     // ------------------------------------------------------------------ GCM
 
     fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray? = null,
@@ -104,7 +117,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
                            nonce: ByteArray?): ByteArray? {
         if (plaintext == null) return null
         if (master == null) { warnOnce(); return plaintext }
-        val info = Inf5.info(PRODUCT, purpose, recordId)
+        val info = bindingInfo(purpose, recordId)
         return if (salt == null || nonce == null) Inf5.sealGcm(master, info, plaintext)
         else Inf5.sealGcm(master, info, plaintext, salt, nonce)
     }
@@ -132,7 +145,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             // the next write migrates them via migrateToGcm.
             return@live envelope
         }
-        return@live Inf5.openGcm(master, Inf5.info(PRODUCT, purpose, recordId), envelope)
+        return@live Inf5.openGcm(master, bindingInfo(purpose, recordId), envelope)
     }
 
     // ------------------------------------------------------------------ XTS+HMAC (files / DB pages)
@@ -143,7 +156,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         if (plaintext.size < 16) throw Inf5Exception("XTS requires >= 16 bytes of data")
         // Fail before HKDF/allocation; Xts.crypt enforces the same IEEE 1619 cap.
         if (plaintext.size > Xts.MAX_DATA_UNIT) throw Inf5Exception("file sector larger than ${Xts.MAX_DATA_UNIT} bytes")
-        return@live Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),
+        return@live Xts.seal(master, bindingInfo(purpose, fileId),
             plaintext, Xts.tweakFromSector(sector))
     }
 
@@ -161,7 +174,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         if (!storedTweak.contentEquals(Xts.tweakFromSector(sector))) {
             throw Inf5Exception("sector mismatch")
         }
-        return@live Xts.open(master, Inf5.info(PRODUCT, purpose, fileId), envelope)
+        return@live Xts.open(master, bindingInfo(purpose, fileId), envelope)
     }
 
     /**

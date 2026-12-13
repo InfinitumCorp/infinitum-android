@@ -24,6 +24,9 @@ The master never appears on disk unwrapped and is never logged. Product code use
 `Inf5Codec.create { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
 the primitives are not meant to be called directly by app modules.
 
+`Inf5Codec` rejects a purpose or record id containing `|` or an unpaired UTF-16 surrogate:
+either would let two different records derive the same key.
+
 ## Tests (all must stay green)
 
 - Known-answer vectors against the frozen JSON (SHA-512, HMAC-SHA-512, HKDF, GCM envelopes,
