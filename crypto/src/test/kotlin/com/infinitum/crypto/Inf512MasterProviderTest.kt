@@ -22,7 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Exercises [Inf512MasterVault] (wrap/persist/unwrap over the IFM1 layout) with a plain
  * AES-256-GCM key — the exact code path [Inf512MasterProvider.getOrCreate] runs on device,
  * minus AndroidKeyStore itself (a device service; software-backed under Robolectric but not
- * present on every CI JVM). The keystore glue is exercised by instrumented tests in-app.
+ * present on every CI JVM). The keystore glue has no instrumented test yet.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])

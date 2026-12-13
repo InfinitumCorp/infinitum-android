@@ -51,7 +51,8 @@ take no salt or nonce: every envelope gets a fresh random pair, so app code cann
   alias lookup never replaces the key an existing master is wrapped under.
 - **Provisioning safety:** first-run provisioning is serialized across threads and, with a file
   lock (`<filesDir>/inf512.lock`), across processes of the app; the master file is fsynced before
-  being renamed into place.
+  being renamed into place, then its directory and `<filesDir>` are fsynced (best effort) so a
+  power cut does not drop the new master after data has been sealed under it.
 - **Backup and device transfer:** the host app sets `allowBackup="false"` and, for Android 12+,
   `app/src/main/res/xml/data_extraction_rules.xml`, which excludes all app data from cloud backup
   and device-to-device transfer. A copied `master.bin` could not be unwrapped on another device
@@ -73,8 +74,8 @@ take no salt or nonce: every envelope gets a fresh random pair, so app code cann
   manifest if that matters to a given product module.
 - Keys in a compromised running process, metadata (sizes, timing), third-party SDK internals,
   and anything written by modules that do not route through `:crypto`.
-- Robolectric covers file/wrap logic on the JVM; real-device AndroidKeyStore behaviour is
-  exercised by instrumented tests in-app (not run by this repo's JVM suite).
+- Robolectric covers file/wrap logic on the JVM. Real-device AndroidKeyStore behaviour is NOT
+  tested: this repo has no instrumented tests yet.
 
 ## Wiring status
 
