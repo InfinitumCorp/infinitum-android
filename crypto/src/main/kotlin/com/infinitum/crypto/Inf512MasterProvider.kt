@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -49,10 +50,12 @@ object Inf512MasterProvider {
 
     /** Device entry point: AndroidKeyStore-backed wrap key, or null when it cannot be provisioned. */
     fun getOrCreate(context: Context): ByteArray? = try {
-        // keystoreWrap() is inside the lock too: two concurrent first runs would otherwise
-        // each generate the alias, and the second would orphan a master wrapped by the first.
-        synchronized(Inf512MasterVault) {
-            Inf512MasterVault.getOrCreate(masterFile(context), keystoreWrap())
+        // keystoreWrap() is inside the lock too: two concurrent first runs (threads or
+        // processes) would otherwise each generate the alias, and the second would orphan a
+        // master wrapped by the first.
+        val file = masterFile(context)
+        Inf512MasterVault.withCreationLock(file) {
+            Inf512MasterVault.getOrCreate(file, keystoreWrap())
         }
     } catch (e: Exception) {
         Log.w(TAG, "inf512 master unavailable: ${e.javaClass.simpleName}: ${e.message}")
@@ -107,8 +110,10 @@ object Inf512MasterProvider {
  * Wrap-persist-unwrap core over the IFM1 file layout. Pure JVM logic: all Android-specific
  * behaviour lives in [Inf512MasterProvider.keystoreWrap].
  *
- * Thread safety: [getOrCreate] is serialized within the process, so concurrent first access
- * yields one master. It is not safe across multiple processes of the same app.
+ * Concurrency: [getOrCreate] is serialized within the process, and first-time creation also
+ * holds an exclusive file lock (`inf512.lock`, beside the master's directory, which itself
+ * only ever holds the master), so concurrent first access from several
+ * threads or processes of the same app yields one master.
  *
  * Durability: the blob is written to a temp file, fsynced, then renamed into place. An
  * existing master file is never overwritten or deleted, even when it is corrupt.
@@ -124,29 +129,64 @@ object Inf512MasterVault {
      */
     const val MAX_FILE_LEN = 4096L
 
+    /** Lock files this process holds. Guarded by the object monitor. */
+    private val heldLocks = HashSet<String>()
+
+    /**
+     * Runs [block] while no other thread or process can be creating [file]. Once the file
+     * exists it is only ever read (it appears by atomic rename), so no file lock is taken and
+     * an existing master stays readable even if a lock file cannot be created. Reentrant.
+     */
     @Synchronized
-    fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
-        if (file.exists()) {
-            if (!file.isFile) throw Inf5Exception("master path is not a regular file")
-            if (file.length() > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
-            val raw = file.readBytes()
-            if (raw.size > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
-            if (raw.size <= 8 || !raw.copyOfRange(0, 4).contentEquals(FILE_MAGIC)) {
-                throw Inf5Exception("corrupt master file magic")
-            }
-            val len = ((raw[4].toInt() and 0xff) shl 24) or ((raw[5].toInt() and 0xff) shl 16) or
-                ((raw[6].toInt() and 0xff) shl 8) or (raw[7].toInt() and 0xff)
-            // Compare against the remaining size: `8 + len` can overflow on a corrupt header.
-            if (len <= 0 || len != raw.size - 8) throw Inf5Exception("corrupt master file length")
-            val master = wrap.open(raw.copyOfRange(8, 8 + len))
-            if (master.size != Inf5.MASTER_LEN) {
-                master.fill(0) // whatever the wrap produced, it is key material we will not use
-                throw Inf5Exception("unwrapped master is not 64 bytes")
-            }
-            return master
-        }
+    internal fun <T> withCreationLock(file: File, block: () -> T): T {
+        if (file.exists()) return block()
         val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
-        if (!dir.exists() && !dir.mkdirs()) throw Inf5Exception("cannot create ${dir.name} dir")
+        // Re-check isDirectory: another process may create the directory between the two calls.
+        if (!dir.mkdirs() && !dir.isDirectory) throw Inf5Exception("cannot create ${dir.name} dir")
+        val lockFile = File(dir.absoluteFile.parentFile, "${dir.name}.lock")
+        val path = lockFile.absolutePath
+        // A second FileLock on the same file in one JVM throws, so nested calls skip it.
+        if (path in heldLocks) return block()
+        RandomAccessFile(lockFile, "rw").use { raf ->
+            val lock = raf.channel.lock() // blocks until any other process releases it
+            heldLocks.add(path)
+            try {
+                return block()
+            } finally {
+                heldLocks.remove(path)
+                lock.release()
+            }
+        }
+    }
+
+    @Synchronized
+    fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray = withCreationLock(file) {
+        // Checked under the lock: another process may have created the master while we waited.
+        if (file.exists()) load(file, wrap) else create(file, wrap)
+    }
+
+    private fun load(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
+        if (!file.isFile) throw Inf5Exception("master path is not a regular file")
+        if (file.length() > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
+        val raw = file.readBytes()
+        if (raw.size > MAX_FILE_LEN) throw Inf5Exception("corrupt master file size")
+        if (raw.size <= 8 || !raw.copyOfRange(0, 4).contentEquals(FILE_MAGIC)) {
+            throw Inf5Exception("corrupt master file magic")
+        }
+        val len = ((raw[4].toInt() and 0xff) shl 24) or ((raw[5].toInt() and 0xff) shl 16) or
+            ((raw[6].toInt() and 0xff) shl 8) or (raw[7].toInt() and 0xff)
+        // Compare against the remaining size: `8 + len` can overflow on a corrupt header.
+        if (len <= 0 || len != raw.size - 8) throw Inf5Exception("corrupt master file length")
+        val master = wrap.open(raw.copyOfRange(8, 8 + len))
+        if (master.size != Inf5.MASTER_LEN) {
+            master.fill(0) // whatever the wrap produced, it is key material we will not use
+            throw Inf5Exception("unwrapped master is not 64 bytes")
+        }
+        return master
+    }
+
+    private fun create(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
+        val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
         val master = Inf5.randomMaster()
         try {
             val blob = wrap.seal(master)
