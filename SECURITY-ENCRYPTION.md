@@ -25,7 +25,9 @@ The master never appears on disk unwrapped and is never logged. Product code use
 the primitives are not meant to be called directly by app modules.
 
 `Inf5Codec` rejects a purpose or record id containing `|` or an unpaired UTF-16 surrogate:
-either would let two different records derive the same key.
+either would let two different records derive the same key. Its public `seal` and `migrateToGcm`
+take no salt or nonce: every envelope gets a fresh random pair, so app code cannot repeat a GCM
+(key, nonce) pair. Fixed values are module-internal, for test vectors.
 
 ## Tests (all must stay green)
 

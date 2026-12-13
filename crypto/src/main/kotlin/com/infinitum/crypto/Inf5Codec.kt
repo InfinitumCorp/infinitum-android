@@ -109,31 +109,43 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
 
     // ------------------------------------------------------------------ GCM
 
-    fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray? = null,
-             nonce: ByteArray? = null): ByteArray? = live { sealLocked(purpose, recordId, plaintext, salt, nonce) }
+    /** Seals under a fresh random salt and nonce. */
+    fun seal(purpose: String, recordId: String, plaintext: ByteArray?): ByteArray? =
+        live { sealLocked(purpose, recordId, plaintext, null) }
+
+    /**
+     * Deterministic seal for test vectors only. Module-internal because reusing a salt and nonce
+     * under one master and info repeats a GCM (key, nonce) pair.
+     */
+    internal fun seal(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray,
+                      nonce: ByteArray): ByteArray? =
+        live { sealLocked(purpose, recordId, plaintext, salt to nonce) }
 
     /** Caller must hold the read lock (via [live]). */
-    private fun sealLocked(purpose: String, recordId: String, plaintext: ByteArray?, salt: ByteArray?,
-                           nonce: ByteArray?): ByteArray? {
+    private fun sealLocked(purpose: String, recordId: String, plaintext: ByteArray?,
+                           fixed: Pair<ByteArray, ByteArray>?): ByteArray? {
         if (plaintext == null) return null
         if (master == null) { warnOnce(); return plaintext }
         val info = bindingInfo(purpose, recordId)
-        return if (salt == null || nonce == null) Inf5.sealGcm(master, info, plaintext)
-        else Inf5.sealGcm(master, info, plaintext, salt, nonce)
+        return if (fixed == null) Inf5.sealGcm(master, info, plaintext)
+        else Inf5.sealGcm(master, info, plaintext, fixed.first, fixed.second)
     }
 
     /**
      * Migrates legacy data: plaintext in -> sealed envelope out; already-sealed INF5
-     * envelope in -> returned untouched; null -> null. Throws on envelopes that fail
-     * authentication under this master/info.
+     * envelope in -> returned untouched; null -> null. A valid header is NOT authenticated
+     * here ([open] does that); a damaged header throws.
      */
-    fun migrateToGcm(purpose: String, recordId: String, data: ByteArray?, salt: ByteArray? = null,
-                     nonce: ByteArray? = null): ByteArray? = live {
-        if (data == null) return@live null
-        if (master == null) { warnOnce(); return@live data }
-        if (isInf5Envelope(data)) return@live data
+    fun migrateToGcm(purpose: String, recordId: String, data: ByteArray?): ByteArray? =
+        live { migrateLocked(purpose, recordId, data) }
+
+    /** Caller must hold the read lock (via [live]). */
+    private fun migrateLocked(purpose: String, recordId: String, data: ByteArray?): ByteArray? {
+        if (data == null) return null
+        if (master == null) { warnOnce(); return data }
+        if (isInf5Envelope(data)) return data
         rejectCorruptEnvelope(data) // never double-wrap a damaged envelope as "legacy"
-        return@live sealLocked(purpose, recordId, data, salt, nonce)
+        return sealLocked(purpose, recordId, data, null)
     }
 
     fun open(purpose: String, recordId: String, envelope: ByteArray?): ByteArray? = live {
