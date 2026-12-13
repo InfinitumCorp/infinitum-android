@@ -29,7 +29,9 @@ object Inf5 {
     fun header(alg: Int) = MAGIC + byteArrayOf(1, alg.toByte(), 1, 0)
 
     fun info(product: String, purpose: String, id: String): String {
-        require(listOf(product, purpose, id).none { it.contains('|') }) { "'|' not allowed" }
+        // '|' separates the fields; allowing it would let ("a|b","c") and ("a","b|c") share a key.
+        // Throw Inf5Exception (not IllegalArgumentException) so codec callers catch one error type.
+        if (listOf(product, purpose, id).any { it.contains('|') }) throw Inf5Exception("'|' not allowed in info fields")
         return "$FORMAT_ID|$product|$purpose|$id"
     }
 
