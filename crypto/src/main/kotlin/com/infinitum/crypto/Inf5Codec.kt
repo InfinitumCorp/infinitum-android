@@ -24,6 +24,10 @@ import kotlin.concurrent.write
  * plaintext unchanged and logs ONE warning — no behaviour change when no master key is
  * configured. A null plaintext stays null through every path.
  *
+ * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
+ * '|' in an id, closed codec) is an [Inf5Exception]; no IllegalStateException /
+ * IllegalArgumentException / AEADBadTagException leaks to callers.
+ *
  * This class never returns partial state: any authentication failure throws [Inf5Exception]
  * from [open]/[openFile]/[migrateToGcm]; callers must treat that as "data lost", not as
  * "return@live it unauthenticated".
@@ -134,7 +138,8 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
 
     fun sealFile(purpose: String, fileId: String, sector: Long, plaintext: ByteArray): ByteArray = live {
         if (master == null) { warnOnce(); return@live plaintext }
-        check(plaintext.size >= 16) { "XTS requires >= 16 bytes of data" }
+        // Inf5Exception (not IllegalStateException) so codec callers catch one error type.
+        if (plaintext.size < 16) throw Inf5Exception("XTS requires >= 16 bytes of data")
         // Fail before HKDF/allocation; Xts.crypt enforces the same IEEE 1619 cap.
         if (plaintext.size > Xts.MAX_DATA_UNIT) throw Inf5Exception("file sector larger than ${Xts.MAX_DATA_UNIT} bytes")
         return@live Xts.seal(master, Inf5.info(PRODUCT, purpose, fileId),

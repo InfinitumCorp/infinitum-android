@@ -119,7 +119,7 @@ class Inf5CodecTest {
         try {
             c.sealFile("files", "tiny.bin", 0, ByteArray(15))
             fail("XTS accepted <16 bytes")
-        } catch (_: IllegalStateException) { /* expected */ }
+        } catch (_: Inf5Exception) { /* expected: one error type for codec callers */ }
     }
 
     // ------------------------------------------------------------- Migration
