@@ -58,6 +58,9 @@ the primitives are not meant to be called directly by app modules.
 - Transport/TLS and network traffic at large — out of scope here.
 - Searchable fields: anything you need to query in SQL stays plaintext; GCM envelopes are
   opaque. Derive purpose-specific subkeys via `Inf5.hkdfSha512` if needed later.
+- Tampered magic bytes: legacy pass-through means a blob that no longer starts with `INF5` is
+  treated as plaintext by `open`/`openFile`, so the caller gets the raw bytes (never decrypted
+  data). Damage to any single byte of version/alg/kdf/flags is rejected.
 - Cross-envelope rollback/reordering: HMAC authenticates each envelope; an attacker with
   write access can still swap two whole valid envelopes. Bind ids into info and keep a
   manifest if that matters to a given product module.
