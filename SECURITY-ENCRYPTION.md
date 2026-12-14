@@ -23,6 +23,7 @@ are the contract; CI-relevant tests fail on any drift.
 
 The master never appears on disk unwrapped and is never logged. Product code uses only
 `Inf5Codec.createAndWipe { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
+To persist small records use `EncryptedRecordStore` (below);
 the primitives are not meant to be called directly by app modules. `createAndWipe` zeroes the
 provider's array once the codec holds its copy, and `close()` zeroes that copy (best effort: the
 JVM and the crypto provider may hold other copies).
@@ -35,6 +36,15 @@ take no salt or nonce: every envelope gets a fresh random pair, so app code cann
 `sealFile` takes at most 16 MiB per data unit (split larger files into sectors), and `openFile`
 rejects an INF5 envelope larger than `sealFile` can produce before copying or authenticating it.
 The caller has already read the blob by then, so bound file reads on the caller side too.
+
+## Record store
+
+`EncryptedRecordStore(directory, codec)` keeps one GCM envelope per record (at most 1 MiB) and is
+stricter than the codec: it has no plaintext fallback, and `get` rejects any file that is not an
+authentic envelope for that purpose and id. File names are SHA-256 of the binding info; writes are
+fsynced and renamed into place; reads are size-bounded. It does not detect an older envelope of the
+same record being restored, or a record file being deleted. Keep `directory` in app-private storage.
+`EncryptedRecordStoreTest` covers it on the JVM.
 
 ## Tests (all must stay green)
 
