@@ -80,6 +80,14 @@ not a secure erase of flash storage, and writers must be stopped first.
   logs ONE warning (`Inf512Master` tag). Reading an already-sealed INF5 envelope in this state
   throws `Inf5Exception` instead of returning ciphertext as data; `migrateToGcm` leaves it untouched.
 
+## Host app manifest
+
+The app manifest sets `usesCleartextTraffic="false"`, because Android 8.x (minSdk 26) otherwise
+allows cleartext HTTP. This is a platform policy that well-behaved network stacks honour, not a
+block on raw sockets; the app requests no network permission today. `ManifestSecurityTest` pins
+it, the backup rules above and the single exported activity, in the source manifest only (the
+merged manifest is not checked).
+
 ## What is deliberately NOT covered
 
 - Transport/TLS and network traffic at large — out of scope here.
