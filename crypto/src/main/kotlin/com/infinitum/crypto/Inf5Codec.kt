@@ -89,6 +89,21 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             if (m.size != Inf5.MASTER_LEN) throw Inf5Exception("master must be ${Inf5.MASTER_LEN} bytes")
             return Inf5Codec(m.copyOf())
         }
+
+        /**
+         * [create] for a provider that hands over a fresh array, such as
+         * [Inf512MasterProvider.getOrCreate]: that array is zeroed before this returns (or
+         * throws), so the codec's copy, wiped by [close], is the only one left behind.
+         * Use [create] when the caller still needs its own master afterwards.
+         */
+        fun createAndWipe(masterProvider: () -> ByteArray?): Inf5Codec {
+            val m = masterProvider()
+            try {
+                return create { m }
+            } finally {
+                m?.fill(0)
+            }
+        }
     }
 
     private fun warnOnce() {

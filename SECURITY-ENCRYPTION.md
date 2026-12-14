@@ -21,8 +21,10 @@ are the contract; CI-relevant tests fail on any drift.
 | Device master key (64 bytes) | one per device | generated with `randomMaster()`, wrapped by an AndroidKeyStore AES-256-GCM key, persisted at `<filesDir>/inf512/master.bin` ("IFM1" layout) | `crypto/.../Inf512MasterProvider.kt`, `Inf512MasterVault` |
 
 The master never appears on disk unwrapped and is never logged. Product code uses only
-`Inf5Codec.create { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
-the primitives are not meant to be called directly by app modules.
+`Inf5Codec.createAndWipe { Inf512MasterProvider.getOrCreate(context) }` and the seal/open methods;
+the primitives are not meant to be called directly by app modules. `createAndWipe` zeroes the
+provider's array once the codec holds its copy, and `close()` zeroes that copy (best effort: the
+JVM and the crypto provider may hold other copies).
 
 `Inf5Codec` rejects a purpose or record id containing `|` or an unpaired UTF-16 surrogate:
 either would let two different records derive the same key. Its public `seal` and `migrateToGcm`

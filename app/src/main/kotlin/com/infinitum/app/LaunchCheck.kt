@@ -18,7 +18,7 @@ internal object LaunchCheck {
      */
     fun status(masterProvider: () -> ByteArray?): String {
         val result = try {
-            openCodec(masterProvider).use { codec ->
+            Inf5Codec.createAndWipe(masterProvider).use { codec ->
                 val env = codec.seal("smoke", "launch", PROBE.toByteArray())
                 val opened = env?.let { codec.open("smoke", "launch", it) }
                 val mode = if (codec.enabled) "master provisioned" else "plaintext fallback"
@@ -29,14 +29,5 @@ internal object LaunchCheck {
             "codec error, round-trip FAILED"
         }
         return "inf512-v1: $result\nformat id: ${Inf5.FORMAT_ID}"
-    }
-
-    private fun openCodec(masterProvider: () -> ByteArray?): Inf5Codec {
-        val master = masterProvider()
-        try {
-            return Inf5Codec.create { master }
-        } finally {
-            master?.fill(0)
-        }
     }
 }
