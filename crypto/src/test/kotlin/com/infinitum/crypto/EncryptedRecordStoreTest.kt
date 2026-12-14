@@ -11,6 +11,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 class EncryptedRecordStoreTest {
 
@@ -115,5 +118,45 @@ class EncryptedRecordStoreTest {
             assertThrows(Inf5Exception::class.java) { store.get("token", bad) }
             assertThrows(Inf5Exception::class.java) { store.remove(bad, "id") }
         }
+    }
+
+    /** A record that is replaced or removed mid-read must not look corrupt to the reader. */
+    @Test
+    fun get_duringConcurrentPutAndRemove_returnsAWholeValueOrNull() {
+        val short = ByteArray(16) { 1 }
+        val long = ByteArray(4096) { 2 }
+        val done = AtomicBoolean(false)
+        val writerFailure = AtomicReference<Throwable>()
+        val writer = thread {
+            try {
+                while (!done.get()) {
+                    store.put("token", "user-1", short)
+                    store.put("token", "user-1", long)
+                    store.remove("token", "user-1")
+                }
+            } catch (t: Throwable) {
+                writerFailure.set(t)
+            }
+        }
+        try {
+            repeat(20_000) {
+                val value = store.get("token", "user-1")
+                assertTrue(value == null || value.contentEquals(short) || value.contentEquals(long))
+            }
+        } finally {
+            done.set(true)
+            writer.join()
+        }
+        assertNull(writerFailure.get())
+    }
+
+    @Test
+    fun get_rejectsADirectoryAtTheRecordPath() {
+        store.put("token", "user-1", secret)
+        val file = onlyFile()
+        assertTrue(file.delete())
+        assertTrue(file.mkdir())
+
+        assertThrows(Inf5Exception::class.java) { store.get("token", "user-1") }
     }
 }

@@ -1,8 +1,13 @@
 package com.infinitum.crypto
 
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 
 /**
@@ -54,8 +59,7 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
     fun get(purpose: String, recordId: String): ByteArray? {
         val file = fileFor(purpose, recordId)
         requireEncryption()
-        if (!file.exists()) return null
-        val envelope = readBounded(file)
+        val envelope = readBounded(file) ?: return null
         if (!codec.isInf5Envelope(envelope)) throw Inf5Exception("record is not an INF5 envelope")
         return codec.open(purpose, recordId, envelope)
     }
@@ -86,21 +90,28 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
         return File(directory, digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + ".inf5")
     }
 
-    /** Reads at most one byte past the limit, however large the file is or grows. */
-    private fun readBounded(file: File): ByteArray {
-        if (!file.isFile) throw Inf5Exception("record path is not a regular file")
-        val length = file.length()
-        if (length > MAX_ENVELOPE_LEN) throw Inf5Exception("record file too large")
-        val buffer = ByteArray(length.toInt() + 1)
-        var read = 0
-        FileInputStream(file).use {
-            while (read < buffer.size) {
-                val n = it.read(buffer, read, buffer.size - read)
-                if (n < 0) break
-                read += n
-            }
+    /**
+     * The file's bytes, or null when there is no file. Reads at most one byte past the limit,
+     * however large the file is or grows. The size comes from the open channel, not the path,
+     * so a concurrent [put] or [remove] cannot make a healthy record look damaged.
+     */
+    private fun readBounded(file: File): ByteArray? = try {
+        val path = file.toPath()
+        // Checked before opening: opening a FIFO would block.
+        if (!Files.readAttributes(path, BasicFileAttributes::class.java).isRegularFile) {
+            throw Inf5Exception("record path is not a regular file")
         }
-        if (read > length) throw Inf5Exception("record file changed while reading")
-        return buffer.copyOf(read)
+        FileChannel.open(path, StandardOpenOption.READ).use { channel ->
+            val length = channel.size()
+            if (length > MAX_ENVELOPE_LEN) throw Inf5Exception("record file too large")
+            val buffer = ByteBuffer.allocate(length.toInt() + 1)
+            while (buffer.hasRemaining()) {
+                if (channel.read(buffer) < 0) break
+            }
+            if (buffer.position() > length) throw Inf5Exception("record file changed while reading")
+            buffer.array().copyOf(buffer.position())
+        }
+    } catch (_: NoSuchFileException) {
+        null
     }
 }
