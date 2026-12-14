@@ -3,6 +3,7 @@ package com.infinitum.app
 import com.infinitum.crypto.Inf5
 import com.infinitum.crypto.Inf5Codec
 import com.infinitum.crypto.Inf5Exception
+import java.util.concurrent.Executor
 
 /**
  * The launch smoke check behind [MainActivity]: round-trips one record through the inf512-v1
@@ -10,6 +11,26 @@ import com.infinitum.crypto.Inf5Exception
  */
 internal object LaunchCheck {
     private const val PROBE = "inf512-v1 ready"
+
+    /** Shown until [statusAsync] delivers the result. */
+    const val PENDING = "inf512-v1: checking"
+
+    /**
+     * Runs [status] on [worker] and hands the text to [onStatus] on [ui]. Provisioning does
+     * keystore calls, file locking and fsync, any of which can stall long enough to freeze
+     * the app if run on its main thread.
+     */
+    fun statusAsync(
+        worker: Executor,
+        ui: Executor,
+        masterProvider: () -> ByteArray?,
+        onStatus: (String) -> Unit,
+    ) {
+        worker.execute {
+            val text = status(masterProvider)
+            ui.execute { onStatus(text) }
+        }
+    }
 
     /**
      * Takes ownership of the array returned by [masterProvider] and zeroes it once the codec
