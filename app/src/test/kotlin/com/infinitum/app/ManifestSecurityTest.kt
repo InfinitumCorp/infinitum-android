@@ -1,6 +1,7 @@
 package com.infinitum.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -58,5 +59,20 @@ class ManifestSecurityTest {
             .filter { it.getAttributeNS(android, "exported") == "true" }
             .map { it.getAttributeNS(android, "name") }
         assertEquals(listOf(".MainActivity"), exported)
+    }
+
+    @Test
+    fun noTaskAffinity_andNoReparenting() {
+        // Partial defence against task hijacking (StrandHogg v1) on API 26-29, still supported.
+        val application = application()
+        // hasAttributeNS: an absent attribute also reads as "", but means "the package name".
+        assertTrue(application.hasAttributeNS(android, "taskAffinity"))
+        assertEquals("", application.getAttributeNS(android, "taskAffinity"))
+
+        val activities = application.all("activity") + application.all("activity-alias")
+        for (element in listOf(application) + activities) {
+            assertEquals("", element.getAttributeNS(android, "taskAffinity"))
+            assertTrue(element.getAttributeNS(android, "allowTaskReparenting") != "true")
+        }
     }
 }

@@ -93,6 +93,11 @@ block on raw sockets; the app requests no network permission today. `ManifestSec
 it, the backup rules above and the single exported activity, in the source manifest only (the
 merged manifest is not checked).
 
+It also sets an empty `taskAffinity`, so other apps cannot claim affinity with its tasks. On
+API 26-29 this only partly mitigates task hijacking (StrandHogg): the second variant needs the OS
+patch, which the Android guidance ties to API 30+. Keep new activities free of their own
+`taskAffinity` and of `allowTaskReparenting="true"`.
+
 ## What is deliberately NOT covered
 
 - Transport/TLS and network traffic at large — out of scope here.
