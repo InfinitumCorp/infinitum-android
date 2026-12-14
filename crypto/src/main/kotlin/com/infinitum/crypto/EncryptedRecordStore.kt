@@ -30,6 +30,9 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
 
         private const val MAX_ENVELOPE_LEN =
             Inf5.HEADER_LEN + Inf5.SALT_LEN + Inf5.NONCE_LEN + MAX_RECORD_LEN + Inf5.TAG_LEN
+
+        private val RECORD_NAME = Regex("[0-9a-f]{64}\\.inf5")
+        private val TEMP_NAME = Regex("record-?[0-9]+\\.tmp")
     }
 
     /** Stores [value], replacing any previous record under the same purpose and id. */
@@ -73,6 +76,32 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
         }
         Inf512MasterVault.fsyncDirectory(directory)
         return true
+    }
+
+    /**
+     * Removes every record, for sign-out or account removal, plus temp files left by a [put] that
+     * was cut short. Other files in [directory] stay. Returns the number of records removed and
+     * works without a master. Stop writers first: a concurrent [put] may fail or survive.
+     * Throws if anything could not be removed, after trying the rest.
+     */
+    fun clear(): Int {
+        if (!directory.exists()) return 0
+        val names = directory.list() ?: throw Inf5Exception("cannot list record dir")
+        var removed = 0
+        var failed = false
+        for (name in names) {
+            val isRecord = RECORD_NAME.matches(name)
+            if (!isRecord && !TEMP_NAME.matches(name)) continue
+            val file = File(directory, name)
+            if (file.delete()) {
+                if (isRecord) removed++
+            } else if (file.exists()) {
+                failed = true
+            }
+        }
+        Inf512MasterVault.fsyncDirectory(directory)
+        if (failed) throw Inf5Exception("cannot remove every record")
+        return removed
     }
 
     private fun requireEncryption() {

@@ -151,6 +151,55 @@ class EncryptedRecordStoreTest {
     }
 
     @Test
+    fun clear_removesRecordsAndLeftoverTempFiles_butNothingElse() {
+        store.put("token", "user-1", secret)
+        store.put("prefs", "theme", secret)
+        val leftover = File(dir, "record123456.tmp").apply { writeBytes(secret) }
+        val foreign = listOf("notes.txt", "record.tmp", "other.inf5").map {
+            File(dir, it).apply { writeText("keep") }
+        }
+
+        assertEquals(2, store.clear())
+
+        assertFalse(leftover.exists())
+        assertEquals(foreign.map { it.name }.sorted(), dir.list()!!.sorted())
+        assertNull(store.get("token", "user-1"))
+        assertNull(store.get("prefs", "theme"))
+    }
+
+    @Test
+    fun clear_worksWithoutAMaster_andOnAMissingDirectory() {
+        assertEquals(0, store.clear())
+        assertFalse(dir.exists())
+
+        store.put("token", "user-1", secret)
+        codec.close()
+        assertEquals(1, store.clear())
+        assertEquals(0, dir.list()!!.size)
+    }
+
+    @Test
+    fun clear_reportsAFailure_afterRemovingEverythingElse() {
+        store.put("token", "user-1", secret)
+        val stuck = onlyFile()
+        store.put("token", "user-2", secret)
+        // A non-empty directory under a record name cannot be deleted.
+        assertTrue(stuck.delete())
+        assertTrue(File(stuck, "child").mkdirs())
+
+        assertThrows(Inf5Exception::class.java) { store.clear() }
+        assertEquals(listOf(stuck.name), dir.list()!!.toList())
+    }
+
+    @Test
+    fun clear_rejectsAPathThatIsNotADirectory() {
+        dir.writeText("not a directory")
+
+        assertThrows(Inf5Exception::class.java) { store.clear() }
+        assertTrue(dir.isFile)
+    }
+
+    @Test
     fun get_rejectsADirectoryAtTheRecordPath() {
         store.put("token", "user-1", secret)
         val file = onlyFile()

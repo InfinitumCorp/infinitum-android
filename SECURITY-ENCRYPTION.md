@@ -44,6 +44,8 @@ stricter than the codec: it has no plaintext fallback, and `get` rejects any fil
 authentic envelope for that purpose and id. File names are SHA-256 of the binding info; writes are
 fsynced and renamed into place; reads are size-bounded. It does not detect an older envelope of the
 same record being restored, or a record file being deleted. Keep `directory` in app-private storage.
+`clear()` deletes all records and any temp files left by an interrupted `put` (for sign-out); it is
+not a secure erase of flash storage, and writers must be stopped first.
 `EncryptedRecordStoreTest` covers it on the JVM.
 
 ## Tests (all must stay green)
