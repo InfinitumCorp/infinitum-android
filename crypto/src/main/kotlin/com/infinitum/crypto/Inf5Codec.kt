@@ -20,7 +20,8 @@ import kotlin.concurrent.write
  * carries a valid INF5 header passes through untouched (same semantics as the TypeScript
  * `migrateToGcm`). Only call it on data you know is legacy or current.
  *
- * Fallback: constructed without a master (provisioning failed), every method stores/returns
+ * Fallback ([create]/[createAndWipe] only; [createEncryptedAndWipe] throws instead):
+ * constructed without a master (provisioning failed), every method stores/returns
  * plaintext unchanged and logs ONE warning. The one exception: [open]/[openFile] throw
  * [Inf5Exception] for an INF5 envelope (intact or damaged), because it cannot be opened and
  * ciphertext must never be returned as data. A null plaintext stays null through every path.
@@ -104,6 +105,14 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
                 m?.fill(0)
             }
         }
+
+        /**
+         * [createAndWipe] without the plaintext fallback, for data that must never be stored
+         * unsealed (tokens, wallet data): when the provider has no master this throws
+         * [Inf5Exception] instead of returning a codec whose seal methods hand plaintext back.
+         */
+        fun createEncryptedAndWipe(masterProvider: () -> ByteArray?): Inf5Codec =
+            createAndWipe { masterProvider() ?: throw Inf5Exception("no master key") }
     }
 
     private fun warnOnce() {

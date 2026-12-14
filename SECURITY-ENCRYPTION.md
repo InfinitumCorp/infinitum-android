@@ -28,6 +28,10 @@ the primitives are not meant to be called directly by app modules. `createAndWip
 provider's array once the codec holds its copy, and `close()` zeroes that copy (best effort: the
 JVM and the crypto provider may hold other copies).
 
+Modules holding tokens or wallet data must use `Inf5Codec.createEncryptedAndWipe` instead: it
+throws `Inf5Exception` when no master can be provisioned, so there is no plaintext fallback and
+the module has to handle the failure (for example by not persisting and asking to sign in again).
+
 `Inf5Codec` rejects a purpose or record id containing `|` or an unpaired UTF-16 surrogate:
 either would let two different records derive the same key. Its public `seal` and `migrateToGcm`
 take no salt or nonce: every envelope gets a fresh random pair, so app code cannot repeat a GCM
@@ -76,7 +80,8 @@ not a secure erase of flash storage, and writers must be stopped first.
   `app/src/main/res/xml/data_extraction_rules.xml`, which excludes all app data from cloud backup
   and device-to-device transfer. A copied `master.bin` could not be unwrapped on another device
   and would leave that install in the plaintext fallback. Any new app module needs the same rules.
-- **Fallback:** when no master can be provisioned, the codec stores/returns plaintext and
+- **Fallback:** when no master can be provisioned, a codec from `create`/`createAndWipe` (not
+  `createEncryptedAndWipe`, which throws) stores/returns plaintext and
   logs ONE warning (`Inf512Master` tag). Reading an already-sealed INF5 envelope in this state
   throws `Inf5Exception` instead of returning ciphertext as data; `migrateToGcm` leaves it untouched.
 
