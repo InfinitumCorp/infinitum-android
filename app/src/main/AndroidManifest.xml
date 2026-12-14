@@ -4,6 +4,8 @@
     <application
         android:label="Infinitum"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:taskAffinity=""
         android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity

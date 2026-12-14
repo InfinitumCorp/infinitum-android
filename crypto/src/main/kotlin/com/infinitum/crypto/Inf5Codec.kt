@@ -20,7 +20,8 @@ import kotlin.concurrent.write
  * carries a valid INF5 header passes through untouched (same semantics as the TypeScript
  * `migrateToGcm`). Only call it on data you know is legacy or current.
  *
- * Fallback: constructed without a master (provisioning failed), every method stores/returns
+ * Fallback ([create]/[createAndWipe] only; [createEncryptedAndWipe] throws instead):
+ * constructed without a master (provisioning failed), every method stores/returns
  * plaintext unchanged and logs ONE warning. The one exception: [open]/[openFile] throw
  * [Inf5Exception] for an INF5 envelope (intact or damaged), because it cannot be opened and
  * ciphertext must never be returned as data. A null plaintext stays null through every path.
@@ -68,6 +69,10 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         private const val TAG = "Inf512Master"
         const val PRODUCT = "infinitum-android"
 
+        /** Largest envelope [sealFile] produces: header, salt, tweak, one full data unit, MAC. */
+        private const val MAX_FILE_ENVELOPE =
+            Inf5.HEADER_LEN + Inf5.SALT_LEN + Inf5.TWEAK_LEN + Xts.MAX_DATA_UNIT + Inf5.MAC_LEN
+
         /**
          * Standard entry point; provisioned master or plaintext fallback.
          *
@@ -85,6 +90,29 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             if (m.size != Inf5.MASTER_LEN) throw Inf5Exception("master must be ${Inf5.MASTER_LEN} bytes")
             return Inf5Codec(m.copyOf())
         }
+
+        /**
+         * [create] for a provider that hands over a fresh array, such as
+         * [Inf512MasterProvider.getOrCreate]: that array is zeroed before this returns (or
+         * throws), so the codec's copy, wiped by [close], is the only one left behind.
+         * Use [create] when the caller still needs its own master afterwards.
+         */
+        fun createAndWipe(masterProvider: () -> ByteArray?): Inf5Codec {
+            val m = masterProvider()
+            try {
+                return create { m }
+            } finally {
+                m?.fill(0)
+            }
+        }
+
+        /**
+         * [createAndWipe] without the plaintext fallback, for data that must never be stored
+         * unsealed (tokens, wallet data): when the provider has no master this throws
+         * [Inf5Exception] instead of returning a codec whose seal methods hand plaintext back.
+         */
+        fun createEncryptedAndWipe(masterProvider: () -> ByteArray?): Inf5Codec =
+            createAndWipe { masterProvider() ?: throw Inf5Exception("no master key") }
     }
 
     private fun warnOnce() {
@@ -97,7 +125,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
     /**
      * HKDF info for one record. An unpaired surrogate has no UTF-8 encoding and would be
      * replaced by '?', giving distinct ids the same key, so it is rejected. The check lives
-     * here because [Inf5] is vendored unmodified.
+     * here to keep the vendored [Inf5] close to upstream (see third_party/UPSTREAM.md).
      */
     private fun bindingInfo(purpose: String, id: String): String {
         val utf8 = Charsets.UTF_8.newEncoder()
@@ -179,6 +207,9 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             return@live envelope // legacy file, migrated on next write by caller
         }
         if (envelope.size < 8 + Inf5.SALT_LEN + Inf5.TWEAK_LEN) throw Inf5Exception("short")
+        // Reject what sealFile cannot have written before Xts.open copies and MACs it: the
+        // OutOfMemoryError from a huge planted file would escape callers' Inf5Exception handling.
+        if (envelope.size > MAX_FILE_ENVELOPE) throw Inf5Exception("file envelope too large")
         checkHeaderAlg(envelope, expected = Inf5.ALG_XTS)
         // The tweak is stored in the envelope; verify it matches the declared sector so a
         // sealed page cannot be silently reinterpreted at another offset.

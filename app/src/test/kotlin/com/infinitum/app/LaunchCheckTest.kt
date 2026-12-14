@@ -3,7 +3,12 @@ package com.infinitum.app
 import com.infinitum.crypto.Inf5
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 class LaunchCheckTest {
     private val footer = "\nformat id: ${Inf5.FORMAT_ID}"
@@ -33,5 +38,42 @@ class LaunchCheckTest {
         val status = LaunchCheck.status { master }
         assertEquals("inf512-v1: codec error, round-trip FAILED$footer", status)
         assertArrayEquals(ByteArray(Inf5.MASTER_LEN - 1), master)
+    }
+
+    @Test
+    fun statusAsync_doesNothingOnTheCallerUntilTheExecutorsRun() {
+        val worker = ArrayDeque<Runnable>()
+        val ui = ArrayDeque<Runnable>()
+        var provided = false
+        var delivered: String? = null
+
+        LaunchCheck.statusAsync(
+            worker = Executor { worker.add(it) },
+            ui = Executor { ui.add(it) },
+            masterProvider = { provided = true; null },
+        ) { delivered = it }
+        assertEquals(false, provided)
+
+        worker.removeFirst().run()
+        assertEquals(true, provided)
+        assertEquals(null, delivered) // only the ui executor may deliver it
+
+        ui.removeFirst().run()
+        assertEquals("inf512-v1: plaintext fallback, round-trip OK$footer", delivered)
+    }
+
+    @Test
+    fun statusAsync_callsTheProviderOnTheWorkerThread() {
+        val done = CountDownLatch(1)
+        var providerThread: Thread? = null
+
+        LaunchCheck.statusAsync(
+            worker = Executor { Thread(it).start() },
+            ui = Executor { it.run() },
+            masterProvider = { providerThread = Thread.currentThread(); null },
+        ) { done.countDown() }
+
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        assertNotSame(Thread.currentThread(), providerThread)
     }
 }

@@ -50,4 +50,23 @@ class XtsDataUnitLimitTest {
         val pt = ByteArray(Xts.MAX_DATA_UNIT + 1)
         assertArrayEquals(pt, c.sealFile("files", "f-1", 0, pt))
     }
+
+    @Test fun codec_openFile_atLimit_roundTrips() {
+        val c = Inf5Codec.create { master }
+        val pt = ByteArray(Xts.MAX_DATA_UNIT) { (it * 7).toByte() }
+        assertArrayEquals(pt, c.openFile("files", "f-1", 0, c.sealFile("files", "f-1", 0, pt)))
+    }
+
+    @Test fun codec_openFile_rejectsOversizedEnvelopeBeforeAuthenticating() {
+        val c = Inf5Codec.create { master }
+        // A well-formed header and matching tweak, one byte longer than sealFile can produce.
+        val overhead = Inf5.HEADER_LEN + Inf5.SALT_LEN + Inf5.TWEAK_LEN + Inf5.MAC_LEN
+        val env = c.sealFile("files", "f-1", 0, ByteArray(16)).copyOf(overhead + Xts.MAX_DATA_UNIT + 1)
+        try {
+            c.openFile("files", "f-1", 0, env)
+            fail("oversized envelope was accepted")
+        } catch (e: Inf5Exception) {
+            assertEquals("file envelope too large", e.message)
+        }
+    }
 }

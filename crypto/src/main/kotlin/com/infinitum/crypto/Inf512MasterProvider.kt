@@ -6,7 +6,10 @@ import android.security.keystore.KeyProperties
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -55,7 +58,7 @@ object Inf512MasterProvider {
         // master wrapped by the first.
         val file = masterFile(context)
         Inf512MasterVault.withCreationLock(file) {
-            Inf512MasterVault.getOrCreate(file, keystoreWrap())
+            Inf512MasterVault.getOrCreate(file, keystoreWrap(file))
         }
     } catch (e: Exception) {
         Log.w(TAG, "inf512 master unavailable: ${e.javaClass.simpleName}: ${e.message}")
@@ -71,10 +74,10 @@ object Inf512MasterProvider {
 
     // -------------------------------------------------------- AndroidKeyStore glue
 
-    private fun keystoreWrap(): KeyWrap {
+    private fun keystoreWrap(file: File): KeyWrap {
         val keystore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val secret = (keystore.getEntry(WRAP_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
-            ?: generateWrapKey(keystore)
+        val existing = (keystore.getEntry(WRAP_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        val secret = selectWrapKey(file, existing) { generateWrapKey(keystore) }
         return object : KeyWrap {
             override fun seal(plaintext: ByteArray): ByteArray {
                 val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -88,6 +91,17 @@ object Inf512MasterProvider {
                 return c.doFinal(wrapped, 12, wrapped.size - 12)
             }
         }
+    }
+
+    /**
+     * The [existing] wrap key, or a generated one only while no master has been persisted.
+     * Generating under an alias replaces whatever it held, so doing that next to an existing
+     * master (whose lookup may have failed only for this launch) would lose the master for good.
+     */
+    internal fun selectWrapKey(file: File, existing: SecretKey?, generate: () -> SecretKey): SecretKey {
+        if (existing != null) return existing
+        if (file.exists()) throw Inf5Exception("wrap key unavailable for existing master")
+        return generate()
     }
 
     private fun generateWrapKey(keystore: KeyStore): SecretKey {
@@ -115,8 +129,10 @@ object Inf512MasterProvider {
  * only ever holds the master), so concurrent first access from several
  * threads or processes of the same app yields one master.
  *
- * Durability: the blob is written to a temp file, fsynced, then renamed into place. An
- * existing master file is never overwritten or deleted, even when it is corrupt.
+ * Durability: the blob is written to a temp file, fsynced, then renamed into place, and the
+ * master's directory and that directory's parent are fsynced (best effort) so the new entries
+ * survive power loss. An existing master file is never overwritten or deleted, even when it
+ * is corrupt.
  */
 object Inf512MasterVault {
     val FILE_MAGIC = byteArrayOf(0x49, 0x46, 0x4d, 0x31) // "IFM1"
@@ -159,10 +175,26 @@ object Inf512MasterVault {
         }
     }
 
+    fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray =
+        getOrCreate(file, wrap) { fsyncDirectory(it) }
+
+    /** [syncDir] is a parameter so tests can observe when directories are made durable. */
     @Synchronized
-    fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray = withCreationLock(file) {
+    internal fun getOrCreate(file: File, wrap: Inf512MasterProvider.KeyWrap,
+                             syncDir: (File) -> Unit): ByteArray = withCreationLock(file) {
         // Checked under the lock: another process may have created the master while we waited.
-        if (file.exists()) load(file, wrap) else create(file, wrap)
+        if (file.exists()) load(file, wrap) else create(file, wrap, syncDir)
+    }
+
+    /**
+     * Flushes a directory's entries (a rename or mkdir) to storage. Best effort: returns false
+     * where the platform cannot open or sync a directory, which must not fail provisioning.
+     */
+    internal fun fsyncDirectory(dir: File): Boolean = try {
+        FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) }
+        true
+    } catch (_: IOException) {
+        false
     }
 
     private fun load(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
@@ -185,12 +217,15 @@ object Inf512MasterVault {
         return master
     }
 
-    private fun create(file: File, wrap: Inf512MasterProvider.KeyWrap): ByteArray {
+    private fun create(file: File, wrap: Inf512MasterProvider.KeyWrap,
+                       syncDir: (File) -> Unit): ByteArray {
         val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
         val master = Inf5.randomMaster()
         try {
             val blob = wrap.seal(master)
             persist(file, dir, FILE_MAGIC + u32Be(blob.size) + blob)
+            syncDir(dir) // the rename
+            dir.absoluteFile.parentFile?.let(syncDir) // the directory itself, new on first run
         } catch (t: Throwable) {
             // Not persisted, so never returned: wipe it rather than leave it for the GC.
             master.fill(0)

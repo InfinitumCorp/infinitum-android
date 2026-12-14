@@ -4,15 +4,21 @@ Multi-module Gradle project (Kotlin + Jetpack Compose, minSdk 26) for Infinitum 
 
 ## Modules
 
-- `:crypto` — inf512-v1 at-rest encryption (512-bit key material: AES-256-GCM / AES-256-XTS+HMAC-SHA-512 over a keystore-wrapped 64-byte master). Vendor provenance in `third_party/UPSTREAM.md`; scope in `SECURITY-ENCRYPTION.md`.
+- `:crypto` — inf512-v1 at-rest encryption (512-bit key material: AES-256-GCM / AES-256-XTS+HMAC-SHA-512 over a keystore-wrapped 64-byte master), plus `EncryptedRecordStore` for small records on disk. Vendor provenance in `third_party/UPSTREAM.md`; scope in `SECURITY-ENCRYPTION.md`.
 - `:app` — placeholder host application proving the crypto stack links and runs in an APK.
 
 ## Build
 
+Needs JDK 17+ and an Android SDK (platform 35; set `ANDROID_HOME` or `sdk.dir` in `local.properties`).
+
 ```
-gradlew.bat build                # all modules, both variants
-gradlew.bat :crypto:testDebugUnitTest
-gradlew.bat :app:assembleDebug
+./gradlew build                  # all modules, both variants (Windows: gradlew.bat)
+./gradlew :crypto:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
-See PROGRESS.md for status.
+The wrapper verifies the Gradle distribution against `distributionSha256Sum` in
+`gradle/wrapper/gradle-wrapper.properties`. When upgrading Gradle, update the URL and the checksum
+together, using the value published at https://gradle.org/release-checksums/.
+
+Security scope is documented in `SECURITY-ENCRYPTION.md`.
