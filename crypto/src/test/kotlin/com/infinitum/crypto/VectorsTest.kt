@@ -5,10 +5,11 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
+import java.security.MessageDigest
 
 /**
  * Known-answer tests against the FROZEN cross-language vectors
- * (vendored byte-identical from InfinitumCorp/infinitum-crypto @ 6d7b775).
+ * (vectors vendored byte-identical from InfinitumCorp/infinitum-crypto @ 6d7b775).
  * The envelope bytes are the contract; any drift here is a release blocker.
  */
 class VectorsTest {
@@ -19,6 +20,18 @@ class VectorsTest {
 
     private fun h(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     private fun x(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+    /** Regenerating the vectors to match a changed format must not pass unnoticed. */
+    @Test fun vectorsFile_isTheUpstreamCopy() {
+        val bytes = VectorsTest::class.java.classLoader
+            .getResourceAsStream("inf512/inf512-v1.json")!!.readBytes()
+        // Ignore CR so a Windows autocrlf checkout does not count as drift.
+        val lf = bytes.filter { it != '\r'.code.toByte() }.toByteArray()
+        assertEquals(
+            "531e03b911037a6dd62d2ae6d2a071d21b9bfe537c608caa0c836952503a8d10",
+            x(MessageDigest.getInstance("SHA-256").digest(lf)),
+        )
+    }
 
     @Test fun sha512_vector() {
         val s = v.getJSONArray("sha512").getJSONObject(0)

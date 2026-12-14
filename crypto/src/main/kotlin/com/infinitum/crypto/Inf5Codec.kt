@@ -116,7 +116,7 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
     /**
      * HKDF info for one record. An unpaired surrogate has no UTF-8 encoding and would be
      * replaced by '?', giving distinct ids the same key, so it is rejected. The check lives
-     * here because [Inf5] is vendored unmodified.
+     * here to keep the vendored [Inf5] close to upstream (see third_party/UPSTREAM.md).
      */
     private fun bindingInfo(purpose: String, id: String): String {
         val utf8 = Charsets.UTF_8.newEncoder()

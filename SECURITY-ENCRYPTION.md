@@ -4,9 +4,10 @@
 512-bit master key, AES-256-GCM, AES-256-XTS (which consumes a 512-bit key as two 256-bit
 halves), HKDF-SHA-512 and HMAC-SHA-512. Never write "AES-512" or "FIPS validated" anywhere.
 
-Reference implementation: vendored **unmodified, byte-identical** from
-`InfinitumCorp/infinitum-crypto` @ `6d7b7751354059ee594cf3635e9cdf07780da371`
-(see `third_party/UPSTREAM.md`). The frozen envelope
+Reference implementation: vendored from
+`InfinitumCorp/infinitum-crypto` @ `6d7b7751354059ee594cf3635e9cdf07780da371`.
+The vectors are byte-identical to upstream; `Inf5.kt` and `Xts.kt` carry local hardening changes
+(listed in `third_party/UPSTREAM.md`) that do not alter the envelope bytes. The frozen envelope
 `INF5 | ver=1 | alg | kdf=1 | flags=0 | salt(32) | nonce(12)/tweak(16) | ct | tag(16)/mac(64)`
 and the shared known-answer vectors (`crypto/src/test/resources/inf512/inf512-v1.json`)
 are the contract; CI-relevant tests fail on any drift.
