@@ -21,4 +21,8 @@ The wrapper verifies the Gradle distribution against `distributionSha256Sum` in
 `gradle/wrapper/gradle-wrapper.properties`. When upgrading Gradle, update the URL and the checksum
 together, using the value published at https://gradle.org/release-checksums/.
 
+`GradleWrapperTest` pins that URL, its checksum and the SHA-256 of the committed
+`gradle-wrapper.jar`, so an upgrade must update the test too. The jar runs before any test, so the
+test flags a replaced jar in review or CI; it does not stop it from executing.
+
 Security scope is documented in `SECURITY-ENCRYPTION.md`.

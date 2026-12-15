@@ -22,7 +22,15 @@ import java.security.MessageDigest
  * Writes go to a temp file, are fsynced and renamed into place; reads are size-bounded.
  * File system failures surface as [java.io.IOException]. The caller keeps ownership of [codec].
  */
-class EncryptedRecordStore(private val directory: File, private val codec: Inf5Codec) {
+class EncryptedRecordStore internal constructor(
+    private val directory: File,
+    private val codec: Inf5Codec,
+    /** A parameter so tests can observe which directories are made durable. */
+    private val syncDir: (File) -> Unit,
+) {
+
+    constructor(directory: File, codec: Inf5Codec) :
+        this(directory, codec, { Inf512MasterVault.fsyncDirectory(it) })
 
     companion object {
         /** Largest record [put] accepts. */
@@ -42,8 +50,7 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
         if (value.size > MAX_RECORD_LEN) throw Inf5Exception("record larger than $MAX_RECORD_LEN bytes")
         val envelope = codec.seal(purpose, recordId, value) ?: throw Inf5Exception("nothing sealed")
 
-        val created = !directory.isDirectory
-        if (!directory.mkdirs() && !directory.isDirectory) throw Inf5Exception("cannot create record dir")
+        createDirectory()
         val tmp = File.createTempFile("record", ".tmp", directory)
         try {
             FileOutputStream(tmp).use {
@@ -54,8 +61,7 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
         } finally {
             tmp.delete() // no-op after a successful rename
         }
-        Inf512MasterVault.fsyncDirectory(directory)
-        if (created) directory.absoluteFile.parentFile?.let { Inf512MasterVault.fsyncDirectory(it) }
+        syncDir(directory)
     }
 
     /** The stored value, or null when there is no record under this purpose and id. */
@@ -102,6 +108,18 @@ class EncryptedRecordStore(private val directory: File, private val codec: Inf5C
         Inf512MasterVault.fsyncDirectory(directory)
         if (failed) throw Inf5Exception("cannot remove every record")
         return removed
+    }
+
+    /**
+     * Creates [directory] and any missing parents, then syncs the parent of each one so the new
+     * entries survive power loss. Done before writing, so a failed write cannot skip it.
+     */
+    private fun createDirectory() {
+        val missing = generateSequence(directory.absoluteFile) { it.parentFile }
+            .takeWhile { !it.isDirectory }
+            .toList()
+        if (!directory.mkdirs() && !directory.isDirectory) throw Inf5Exception("cannot create record dir")
+        missing.forEach { dir -> dir.parentFile?.let(syncDir) }
     }
 
     private fun requireEncryption() {

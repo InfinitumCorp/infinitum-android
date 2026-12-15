@@ -39,6 +39,23 @@ class EncryptedRecordStoreTest {
     }
 
     @Test
+    fun put_makesEveryNewDirectoryLevelDurable() {
+        val nested = File(tmp.root, "a/b/records")
+        val synced = mutableListOf<File>()
+        val nestedStore = EncryptedRecordStore(nested, codec) { synced += it.absoluteFile }
+
+        nestedStore.put("token", "user-1", secret)
+
+        // Each new directory is an entry in its parent, which has to be synced to keep it.
+        val expected = listOf(nested, File(tmp.root, "a/b"), File(tmp.root, "a"), tmp.root)
+        assertEquals(expected.map { it.absoluteFile }.toSet(), synced.toSet())
+
+        synced.clear()
+        nestedStore.put("token", "user-2", secret)
+        assertEquals(listOf(nested.absoluteFile), synced)
+    }
+
+    @Test
     fun put_replacesRecord_andLeavesNoTempFile() {
         store.put("prefs", "theme", secret)
         store.put("prefs", "theme", ByteArray(0))
