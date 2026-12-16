@@ -76,6 +76,8 @@ not a secure erase of flash storage, and writers must be stopped first.
   lock (`<filesDir>/inf512.lock`), across processes of the app; the master file is fsynced before
   being renamed into place, then its directory and `<filesDir>` are fsynced (best effort) so a
   power cut does not drop the new master after data has been sealed under it.
+  A temp file left by a process killed before that rename holds a wrapped master that was never
+  used; the next first-run provisioning deletes it.
 - **Backup and device transfer:** the host app sets `allowBackup="false"` and, for Android 12+,
   `app/src/main/res/xml/data_extraction_rules.xml`, which excludes all app data from cloud backup
   and device-to-device transfer. A copied `master.bin` could not be unwrapped on another device

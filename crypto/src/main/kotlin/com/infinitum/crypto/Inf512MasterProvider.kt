@@ -148,6 +148,9 @@ object Inf512MasterVault {
     /** Lock files this process holds. Guarded by the object monitor. */
     private val heldLocks = HashSet<String>()
 
+    /** What `File.createTempFile(file.name, ".tmp")` in [persist] appends to the master's name. */
+    private val TEMP_SUFFIX = Regex("-?[0-9]+\\.tmp")
+
     /**
      * Runs [block] while no other thread or process can be creating [file]. Once the file
      * exists it is only ever read (it appears by atomic rename), so no file lock is taken and
@@ -220,6 +223,7 @@ object Inf512MasterVault {
     private fun create(file: File, wrap: Inf512MasterProvider.KeyWrap,
                        syncDir: (File) -> Unit): ByteArray {
         val dir = file.parentFile ?: throw Inf5Exception("no parent dir")
+        removeStaleTemps(file, dir)
         val master = Inf5.randomMaster()
         try {
             val blob = wrap.seal(master)
@@ -232,6 +236,20 @@ object Inf512MasterVault {
             throw t
         }
         return master
+    }
+
+    /**
+     * Deletes temp files left by a [create] whose process was killed before the rename. Each
+     * holds a wrapped master that was never returned, so nothing is sealed under it. Only call
+     * while no master exists and the creation lock is held: no other writer can own one then.
+     * Best effort; a leftover does not stop provisioning.
+     */
+    private fun removeStaleTemps(file: File, dir: File) {
+        dir.listFiles()?.forEach {
+            if (it.name.startsWith(file.name) && TEMP_SUFFIX.matches(it.name.removePrefix(file.name))) {
+                it.delete()
+            }
+        }
     }
 
     private fun persist(file: File, dir: File, content: ByteArray) {

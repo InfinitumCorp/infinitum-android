@@ -52,6 +52,20 @@ class Inf512MasterVaultDurabilityTest {
         assertEquals(emptyList<File>(), synced)
     }
 
+    @Test fun provisioning_removesTempFilesLeftByAnInterruptedOne_andNothingElse() {
+        val f = masterFile()
+        val dir = f.parentFile!!.apply { mkdirs() }
+        // What a process killed between createTempFile and the rename leaves behind. Android
+        // may put a minus sign before the random number.
+        val stale = listOf("master.bin123456.tmp", "master.bin-42.tmp")
+        val other = listOf("master.bin.bak", "master.bin.tmp", "notes123.tmp")
+        (stale + other).forEach { File(dir, it).writeText("x") }
+
+        Inf512MasterVault.getOrCreate(f, wrap)
+
+        assertEquals((other + f.name).sorted(), dir.list()!!.sorted())
+    }
+
     @Test fun fsyncDirectory_worksOnARealDirectory() {
         // Windows cannot open a directory as a channel; Android and Linux can.
         assumeFalse(System.getProperty("os.name").startsWith("Windows"))
