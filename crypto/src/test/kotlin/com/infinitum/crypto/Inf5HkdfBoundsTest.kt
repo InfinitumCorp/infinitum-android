@@ -42,6 +42,18 @@ class Inf5HkdfBoundsTest {
         assertArrayEquals(long.copyOf(70), short)
     }
 
+    /** Each block is HMAC(PRK, T(i-1) | info | i), checked against the platform HMAC. */
+    @Test fun multiBlockOutputFollowsRfc5869() {
+        val prk = Inf5.hmacSha512(salt, ikm)
+        var t = ByteArray(0)
+        var want = ByteArray(0)
+        for (i in 1..3) {
+            t = Inf5.hmacSha512(prk, t + "info".toByteArray() + byteArrayOf(i.toByte()))
+            want += t
+        }
+        assertArrayEquals(want.copyOf(150), Inf5.hkdfSha512(ikm, salt, "info", 150))
+    }
+
     @Test fun emptySaltMeansHashLenZeros() {
         val a = Inf5.hkdfSha512(ikm, ByteArray(0), "info", 64)
         val b = Inf5.hkdfSha512(ikm, ByteArray(64), "info", 64)

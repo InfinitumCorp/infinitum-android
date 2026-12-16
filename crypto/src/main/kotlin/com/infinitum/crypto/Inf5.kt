@@ -62,7 +62,12 @@ object Inf5 {
             var pos = 0
             var i = 1
             while (pos < len) {
-                val input = t + infoBytes + byteArrayOf(i.toByte())
+                // Built in one array: concatenating would leave an unwiped copy of T(i-1),
+                // which is key material, in the temporary.
+                val input = ByteArray(t.size + infoBytes.size + 1)
+                t.copyInto(input)
+                infoBytes.copyInto(input, t.size)
+                input[input.size - 1] = i.toByte()
                 val next = hmacSha512(prk, input)
                 input.fill(0); t.fill(0); t = next
                 val n = minOf(t.size, len - pos)

@@ -27,7 +27,7 @@ fresh copy will silently undo them:
 
 - `Inf5.info` rejects `|` with `Inf5Exception` instead of `IllegalArgumentException`.
 - `Inf5.hkdfSha512` enforces the RFC 5869 length cap, accepts an empty salt, and zeroes its
-  PRK and intermediate blocks.
+  PRK and intermediate blocks, including the copy of the previous block in each HMAC input.
 - `Inf5.sealGcm` and `Xts.seal` reject salt, nonce and tweak lengths that `open` cannot parse.
 - `Xts.crypt` caps one data unit at 16 MiB (`Xts.MAX_DATA_UNIT`).
 - `Xts.crypt` encrypts full blocks in 4 KiB chunks instead of one cipher call per block, and
