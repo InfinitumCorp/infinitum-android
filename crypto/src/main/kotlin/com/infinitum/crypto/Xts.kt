@@ -18,6 +18,9 @@ object Xts {
      */
     const val MAX_DATA_UNIT = (1 shl 20) * 16
 
+    /** Bytes handed to the block cipher per call for full blocks; a multiple of the block size. */
+    private const val CHUNK = 4096
+
     private fun aes(key: ByteArray, enc: Boolean) = Cipher.getInstance("AES/ECB/NoPadding").apply {
         init(if (enc) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
     }
@@ -48,7 +51,22 @@ object Xts {
         val out = ByteArray(data.size)
         val full = data.size / 16; val rem = data.size % 16
         val plain = if (rem == 0) full else full - 1
-        for (j in 0 until plain) { blk(data, j * 16, t).copyInto(out, j * 16); t = mulAlpha(t) }
+        // Full blocks go through the cipher a chunk at a time: one call per block is slow
+        // (on Android each call crosses into native code).
+        val bulk = plain * 16
+        val tweaks = ByteArray(minOf(CHUNK, bulk))
+        val masked = ByteArray(tweaks.size)
+        var pos = 0
+        while (pos < bulk) {
+            val n = minOf(CHUNK, bulk - pos)
+            for (off in 0 until n step 16) { t.copyInto(tweaks, off); t = mulAlpha(t) }
+            for (i in 0 until n) masked[i] = (data[pos + i].toInt() xor tweaks[i].toInt()).toByte()
+            val result = c1.doFinal(masked, 0, n)
+            for (i in 0 until n) out[pos + i] = (result[i].toInt() xor tweaks[i].toInt()).toByte()
+            result.fill(0)
+            pos += n
+        }
+        tweaks.fill(0); masked.fill(0) // both would give away data or the tweak stream
         if (rem == 0) return out
         val tPrev = t; val tNext = mulAlpha(t); val o = plain * 16
         if (enc) {

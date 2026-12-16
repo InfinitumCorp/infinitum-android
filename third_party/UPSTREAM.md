@@ -30,6 +30,8 @@ fresh copy will silently undo them:
   PRK and intermediate blocks.
 - `Inf5.sealGcm` and `Xts.seal` reject salt, nonce and tweak lengths that `open` cannot parse.
 - `Xts.crypt` caps one data unit at 16 MiB (`Xts.MAX_DATA_UNIT`).
+- `Xts.crypt` encrypts full blocks in 4 KiB chunks instead of one cipher call per block, and
+  wipes the chunk buffers. Output is unchanged (`XtsStealingVectorsTest`).
 - `Inf5.sealGcm`/`openGcm` and `Xts.crypt`/`seal`/`open` zero the derived keys they copy.
 
 New code added in this repo (keystore master provider, codec facade, tests) lives in

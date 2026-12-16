@@ -75,6 +75,38 @@ class EncryptedRecordStoreTest {
     }
 
     @Test
+    fun removeAndClear_makeDeletionsDurable() {
+        val synced = mutableListOf<File>()
+        val observed = EncryptedRecordStore(dir, codec) { synced += it }
+        observed.put("token", "user-1", secret)
+        observed.put("token", "user-2", secret)
+
+        synced.clear()
+        assertTrue(observed.remove("token", "user-1"))
+        assertEquals(listOf(dir), synced)
+
+        synced.clear()
+        assertEquals(1, observed.clear())
+        assertEquals(listOf(dir), synced)
+    }
+
+    @Test
+    fun clear_removesTheRestAndSyncsBeforeReportingAFailure() {
+        val synced = mutableListOf<File>()
+        val observed = EncryptedRecordStore(dir, codec) { synced += it }
+        observed.put("token", "user-1", secret)
+        // A non-empty directory under a record name cannot be deleted.
+        val stuck = File(dir, "0".repeat(64) + ".inf5")
+        assertTrue(File(stuck, "child").mkdirs())
+
+        synced.clear()
+        assertThrows(Inf5Exception::class.java) { observed.clear() }
+
+        assertEquals(listOf(stuck), dir.listFiles()!!.toList())
+        assertEquals(listOf(dir), synced)
+    }
+
+    @Test
     fun pathLikeIds_stayInsideTheDirectory() {
         store.put("token", "../../escape", secret)
 
