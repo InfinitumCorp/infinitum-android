@@ -32,6 +32,12 @@ Modules holding tokens or wallet data must use `Inf5Codec.createEncryptedAndWipe
 throws `Inf5Exception` when no master can be provisioned, so there is no plaintext fallback and
 the module has to handle the failure (for example by not persisting and asking to sign in again).
 
+`open` and `openFile` return bytes that are not an INF5 envelope unchanged, so that legacy data can
+be migrated; anyone who can write the storage can therefore substitute plaintext. Data with no
+legacy form (tokens, wallet data, new file formats) must be read with `openSealed` /
+`openSealedFile`, which throw `Inf5Exception` for anything but an authentic envelope and have no
+plaintext fallback.
+
 `Inf5Codec` rejects a purpose or record id containing `|` or an unpaired UTF-16 surrogate:
 either would let two different records derive the same key. Its public `seal` and `migrateToGcm`
 take no salt or nonce: every envelope gets a fresh random pair, so app code cannot repeat a GCM
@@ -107,7 +113,8 @@ patch, which the Android guidance ties to API 30+. Keep new activities free of t
   opaque. Derive purpose-specific subkeys via `Inf5.hkdfSha512` if needed later.
 - Tampered magic bytes: legacy pass-through means a blob that no longer starts with `INF5` is
   treated as plaintext by `open`/`openFile`, so the caller gets the raw bytes (never decrypted
-  data). Damage to any single byte of version/alg/kdf/flags is rejected.
+  data). Damage to any single byte of version/alg/kdf/flags is rejected. `openSealed` and
+  `openSealedFile` reject all of these.
 - Cross-envelope rollback/reordering: HMAC authenticates each envelope; an attacker with
   write access can still swap two whole valid envelopes. Bind ids into info and keep a
   manifest if that matters to a given product module.
