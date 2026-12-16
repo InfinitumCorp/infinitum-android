@@ -80,7 +80,7 @@ class EncryptedRecordStore internal constructor(
             if (file.exists()) throw Inf5Exception("cannot remove record")
             return false
         }
-        Inf512MasterVault.fsyncDirectory(directory)
+        syncDir(directory)
         return true
     }
 
@@ -105,7 +105,7 @@ class EncryptedRecordStore internal constructor(
                 failed = true
             }
         }
-        Inf512MasterVault.fsyncDirectory(directory)
+        syncDir(directory)
         if (failed) throw Inf5Exception("cannot remove every record")
         return removed
     }
