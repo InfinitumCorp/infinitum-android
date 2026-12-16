@@ -6,8 +6,8 @@ import org.junit.Test
 import java.security.MessageDigest
 
 /**
- * Known answers for raw AES-256-XTS at the ciphertext-stealing and block boundaries, which the
- * frozen vectors barely reach. A round-trip cannot catch a mistake that encrypt and decrypt
+ * Known answers for raw AES-256-XTS at the ciphertext-stealing, block and bulk-chunk boundaries,
+ * which the frozen vectors barely reach. A round-trip cannot catch a mistake that encrypt and decrypt
  * share, so these come from OpenSSL (Node's `aes-256-xts`), with SHA-256 of each ciphertext:
  *
  *   key[i] = (7i + 3) mod 256, plaintext[i] = (31i + 11) mod 256,
@@ -37,6 +37,18 @@ class XtsStealingVectorsTest {
         Kat(0x123456789abcdefL, 4095, "0c10797c997cceeeb799b29f0d5d30d3286fa669db7f21b611e65fcebd8d3305"),
         Kat(0x123456789abcdefL, 4096, "c67168924b77d446f0b83ca9e6d9db69824377e8f6ef3683d80d38407b5acbe8"),
         Kat(0x123456789abcdefL, 4097, "ebc4f519dedc6d3f7576a09ac670b9c72c3cbbafa11cf1a91d6add927e6ba8a4"),
+        Kat(0x0L, 8192, "fc5f6a30632a4c1bbb0bdab9b55280c016ee9203b1a3eec62ddf02cd608dc50a"),
+        Kat(0x0L, 8193, "b53915451d8cf14d18aa0dc91177046d301ae50f70efddb5c5bbde06ba19f4a0"),
+        Kat(0x0L, 8207, "7565a53db10ab38e6b5271a4f6b20449b581ed7bedadcd4009811d7518d4eca2"),
+        Kat(0x0L, 12305, "45380b327055a9de997314afb344532fccfcf91692bb45344d9fe43a53d01edc"),
+        Kat(0x0L, 1048576, "87ee5ee1c3fb2f774777033893e38a365c3440eade78bbbb6601c07b185dc7df"),
+        Kat(0x0L, 1048581, "fbc6cc75c92087a0c0113a430a7940e8c9e4522c956ce32cac4a7c7494bebcb9"),
+        Kat(0x123456789abcdefL, 8192, "00dc0e358833a1d88ab2c46e727931a3255346e0a84b0939f6d384f88000c6b3"),
+        Kat(0x123456789abcdefL, 8193, "585e59d9af00393b92658c1c62fcc5026cc895018ea7364a7d553e1c9c57ae12"),
+        Kat(0x123456789abcdefL, 8207, "759ced6b178ffeacc07a50b93f36722d367b94d0e0f924dd1efc1583577d581e"),
+        Kat(0x123456789abcdefL, 12305, "1e58044a2aa20eefb169d0c48470c86d618e0cd1f7932704181340be2d036753"),
+        Kat(0x123456789abcdefL, 1048576, "ad5616f80f08cdeddf24a088a32414dad3b2187c8c3e8c9f5e1e041adf20250e"),
+        Kat(0x123456789abcdefL, 1048581, "f1ab881aeb3dc6d38a54f2af80e0de07f588a4e919894e9307e8776858df545c"),
     )
 
     private fun sha256Hex(b: ByteArray) =
