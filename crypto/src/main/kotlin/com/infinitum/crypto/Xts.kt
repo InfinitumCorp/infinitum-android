@@ -25,29 +25,34 @@ object Xts {
         init(if (enc) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
     }
 
-    private fun mulAlpha(t: ByteArray): ByteArray {
-        val o = ByteArray(16); var carry = 0
-        for (i in 0 until 16) { val b = t[i].toInt() and 0xff; o[i] = ((b shl 1) or carry).toByte(); carry = b ushr 7 }
-        if (carry != 0) o[0] = (o[0].toInt() xor 0x87).toByte()
-        return o
+    /** Multiplies [t] by the primitive element in place, so no earlier tweak is left on the heap. */
+    private fun mulAlpha(t: ByteArray) {
+        var carry = 0
+        for (i in 0 until 16) { val b = t[i].toInt() and 0xff; t[i] = ((b shl 1) or carry).toByte(); carry = b ushr 7 }
+        if (carry != 0) t[0] = (t[0].toInt() xor 0x87).toByte()
     }
     private fun xor(a: ByteArray, b: ByteArray, off: Int = 0) = ByteArray(16) { (a[off + it].toInt() xor b[it].toInt()).toByte() }
 
     fun crypt(key: ByteArray, tweak: ByteArray, data: ByteArray, enc: Boolean): ByteArray {
         if (key.size != 64) throw Inf5Exception("XTS key must be 64 bytes")
-        if (MessageDigest.isEqual(key.copyOfRange(0, 32), key.copyOfRange(32, 64))) throw Inf5Exception("XTS key halves are equal")
         if (tweak.size != 16 || data.size < 16) throw Inf5Exception("bad tweak/data length")
         if (data.size > MAX_DATA_UNIT) throw Inf5Exception("XTS data unit exceeds $MAX_DATA_UNIT bytes; split into sectors")
         val k1 = key.copyOfRange(0, 32); val k2 = key.copyOfRange(32, 64)
         val c1: Cipher
-        var t: ByteArray
+        val t: ByteArray
         try {
+            // Compared as the slices wiped below: throwaway copies would stay on the heap.
+            if (MessageDigest.isEqual(k1, k2)) throw Inf5Exception("XTS key halves are equal")
             c1 = aes(k1, enc)
             t = aes(k2, true).doFinal(tweak)
         } finally {
             k1.fill(0); k2.fill(0) // SecretKeySpec keeps its own clone; wipe the halves we sliced
         }
-        fun blk(src: ByteArray, off: Int, tw: ByteArray) = xor(c1.doFinal(xor(src, tw, off)), tw)
+        fun blk(src: ByteArray, off: Int, tw: ByteArray): ByteArray {
+            val masked = xor(src, tw, off)
+            val result = c1.doFinal(masked)
+            return xor(result, tw).also { masked.fill(0); result.fill(0) }
+        }
         val out = ByteArray(data.size)
         val full = data.size / 16; val rem = data.size % 16
         val plain = if (rem == 0) full else full - 1
@@ -59,7 +64,7 @@ object Xts {
         var pos = 0
         while (pos < bulk) {
             val n = minOf(CHUNK, bulk - pos)
-            for (off in 0 until n step 16) { t.copyInto(tweaks, off); t = mulAlpha(t) }
+            for (off in 0 until n step 16) { t.copyInto(tweaks, off); mulAlpha(t) }
             for (i in 0 until n) masked[i] = (data[pos + i].toInt() xor tweaks[i].toInt()).toByte()
             val result = c1.doFinal(masked, 0, n)
             for (i in 0 until n) out[pos + i] = (result[i].toInt() xor tweaks[i].toInt()).toByte()
@@ -67,17 +72,23 @@ object Xts {
             pos += n
         }
         tweaks.fill(0); masked.fill(0) // both would give away data or the tweak stream
-        if (rem == 0) return out
-        val tPrev = t; val tNext = mulAlpha(t); val o = plain * 16
+        if (rem == 0) {
+            t.fill(0)
+            return out
+        }
+        val tNext = t.copyOf().also { mulAlpha(it) }; val o = plain * 16
         if (enc) {
-            val cc = blk(data, o, tPrev)
+            val cc = blk(data, o, t)
             val pp = data.copyOfRange(o + 16, data.size) + cc.copyOfRange(rem, 16)
-            blk(pp, 0, tNext).copyInto(out, o); cc.copyOf(rem).copyInto(out, o + 16)
+            blk(pp, 0, tNext).copyInto(out, o); cc.copyInto(out, o + 16, 0, rem)
+            pp.fill(0); cc.fill(0)
         } else {
             val pp = blk(data, o, tNext)
             val cc = data.copyOfRange(o + 16, data.size) + pp.copyOfRange(rem, 16)
-            blk(cc, 0, tPrev).copyInto(out, o); pp.copyOf(rem).copyInto(out, o + 16)
+            blk(cc, 0, t).copyInto(out, o); pp.copyInto(out, o + 16, 0, rem)
+            pp.fill(0); cc.fill(0)
         }
+        t.fill(0); tNext.fill(0)
         return out
     }
 

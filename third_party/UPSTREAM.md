@@ -33,6 +33,9 @@ fresh copy will silently undo them:
 - `Xts.crypt` encrypts full blocks in 4 KiB chunks instead of one cipher call per block, and
   wipes the chunk buffers. Output is unchanged (`XtsStealingVectorsTest`).
 - `Inf5.sealGcm`/`openGcm` and `Xts.crypt`/`seal`/`open` zero the derived keys they copy.
+- `Xts.crypt` advances the tweak in place and wipes it, its key slices (also used for the
+  equal-halves check) and the temporaries of the stolen-ciphertext blocks. Best effort: the
+  JCE ciphers keep their own key copies.
 
 New code added in this repo (keystore master provider, codec facade, tests) lives in
 the same package but is NOT vendored upstream; it wraps the reference.
