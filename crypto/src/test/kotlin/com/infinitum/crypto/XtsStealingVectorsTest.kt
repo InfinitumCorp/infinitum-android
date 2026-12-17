@@ -66,4 +66,23 @@ class XtsStealingVectorsTest {
             assertArrayEquals(label, plaintext, Xts.crypt(key, tweak, ciphertext, false))
         }
     }
+
+    /** [Xts.crypt] wipes and advances buffers in place; none of them may be the caller's. */
+    @Test fun crypt_leavesItsInputsUntouched() {
+        val tweak = Xts.tweakFromSector(5L)
+        for (length in listOf(16, 17, 4096, 4097)) {
+            for (encrypt in listOf(true, false)) {
+                val label = "$length bytes, encrypt $encrypt"
+                val k = key.copyOf()
+                val tw = tweak.copyOf()
+                val data = ByteArray(length) { it.toByte() }
+
+                Xts.crypt(k, tw, data, encrypt)
+
+                assertArrayEquals(label, key, k)
+                assertArrayEquals(label, tweak, tw)
+                assertArrayEquals(label, ByteArray(length) { it.toByte() }, data)
+            }
+        }
+    }
 }

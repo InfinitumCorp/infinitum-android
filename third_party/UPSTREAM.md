@@ -27,12 +27,15 @@ fresh copy will silently undo them:
 
 - `Inf5.info` rejects `|` with `Inf5Exception` instead of `IllegalArgumentException`.
 - `Inf5.hkdfSha512` enforces the RFC 5869 length cap, accepts an empty salt, and zeroes its
-  PRK and intermediate blocks.
+  PRK and intermediate blocks, including the copy of the previous block in each HMAC input.
 - `Inf5.sealGcm` and `Xts.seal` reject salt, nonce and tweak lengths that `open` cannot parse.
 - `Xts.crypt` caps one data unit at 16 MiB (`Xts.MAX_DATA_UNIT`).
 - `Xts.crypt` encrypts full blocks in 4 KiB chunks instead of one cipher call per block, and
   wipes the chunk buffers. Output is unchanged (`XtsStealingVectorsTest`).
 - `Inf5.sealGcm`/`openGcm` and `Xts.crypt`/`seal`/`open` zero the derived keys they copy.
+- `Xts.crypt` advances the tweak in place and wipes it, its key slices (also used for the
+  equal-halves check) and the temporaries of the stolen-ciphertext blocks. Best effort: the
+  JCE ciphers keep their own key copies.
 
 New code added in this repo (keystore master provider, codec facade, tests) lives in
 the same package but is NOT vendored upstream; it wraps the reference.

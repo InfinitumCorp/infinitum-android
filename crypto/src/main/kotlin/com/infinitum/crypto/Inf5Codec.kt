@@ -26,6 +26,9 @@ import kotlin.concurrent.write
  * [Inf5Exception] for an INF5 envelope (intact or damaged), because it cannot be opened and
  * ciphertext must never be returned as data. A null plaintext stays null through every path.
  *
+ * Data with no legacy form should be read with [openSealed]/[openSealedFile], which never
+ * return unauthenticated bytes.
+ *
  * Errors: every rejection from this class (bad input, short/tampered envelope, wrong sector,
  * '|' or an unpaired surrogate in a purpose/id, closed codec) is an [Inf5Exception]; no IllegalStateException /
  * IllegalArgumentException / AEADBadTagException leaks to callers.
@@ -188,6 +191,22 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
         return@live Inf5.openGcm(master, bindingInfo(purpose, recordId), envelope)
     }
 
+    /**
+     * [open] for data that was only ever written sealed (tokens, wallet data): there is no
+     * legacy or plaintext pass-through. Anything but an authentic GCM envelope, including
+     * plaintext planted in its place, throws [Inf5Exception], as does a codec with no master.
+     */
+    fun openSealed(purpose: String, recordId: String, envelope: ByteArray): ByteArray = live {
+        requireSealed(envelope)
+        open(purpose, recordId, envelope)!!
+    }
+
+    /** Caller must hold the read lock (via [live]). */
+    private fun requireSealed(blob: ByteArray) {
+        if (master == null) throw Inf5Exception("no master key")
+        if (!isInf5Envelope(blob)) throw Inf5Exception("not an INF5 envelope")
+    }
+
     // ------------------------------------------------------------------ XTS+HMAC (files / DB pages)
 
     fun sealFile(purpose: String, fileId: String, sector: Long, plaintext: ByteArray): ByteArray = live {
@@ -218,6 +237,12 @@ class Inf5Codec private constructor(private val master: ByteArray?) : AutoClosea
             throw Inf5Exception("sector mismatch")
         }
         return@live Xts.open(master, bindingInfo(purpose, fileId), envelope)
+    }
+
+    /** [openFile] without the legacy or plaintext pass-through; see [openSealed]. */
+    fun openSealedFile(purpose: String, fileId: String, sector: Long, envelope: ByteArray): ByteArray = live {
+        requireSealed(envelope)
+        openFile(purpose, fileId, sector, envelope)
     }
 
     /**
