@@ -1,0 +1,31 @@
+package com.infinitum.ontology.persist
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class JsonTest {
+    @Test
+    fun roundTripsValuesAndEscapes() {
+        val v = linkedMapOf(
+            "s" to "a\"b\\c\n\t\u0000\u2028é😀", "n" to null, "t" to true, "f" to false,
+            "l" to Long.MIN_VALUE, "d" to -1.25e-7, "list" to listOf(1L, listOf<Any?>(), mapOf<String, Any?>()),
+        )
+        assertEquals(v, Json.parse(Json.write(v)))
+        assertEquals(mapOf("a" to listOf(1L, 2.5, "x")), Json.parse(" { \"a\" : [ 1 , 2.5 , \"\\u0078\" ] } "))
+        assertEquals(1.0e300, Json.parse("1e300"))
+        assertEquals(9.223372036854775808E18, Json.parse("9223372036854775808")) // beyond Long: Double
+    }
+
+    @Test
+    fun rejectsMalformedInput() {
+        for (bad in listOf(
+            "", "{", "[1,]", "{\"a\":1,}", "{\"a\" 1}", "01", "-", "1.", "1e", "tru", "\"\\x\"", "\"\u0001\"",
+            "\"abc", "{\"a\":1,\"a\":2}", "1 2", "1e400", "[".repeat(Json.MAX_DEPTH + 2) + "]".repeat(Json.MAX_DEPTH + 2),
+        )) {
+            assertThrows("input: $bad", Json.ParseException::class.java) { Json.parse(bad) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { Json.write(Double.NaN) }
+        assertThrows(IllegalArgumentException::class.java) { Json.write(Any()) }
+    }
+}

@@ -38,6 +38,7 @@ android {
 
 dependencies {
     implementation(project(":crypto"))
+    implementation(project(":ontology"))
     implementation(libs.androidx.core.ktx)
 
     testImplementation(libs.junit)

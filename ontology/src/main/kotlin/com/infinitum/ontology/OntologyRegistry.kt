@@ -131,7 +131,16 @@ open class Ontology {
 
     /** Registers a link type; both end types must already exist. Link ids are unique. */
     @Synchronized
-    fun registerLinkType(link: LinkType) {
+    fun registerLinkType(link: LinkType) = addLinkType(link, restoring = false)
+
+    /**
+     * Snapshot restore: an end type may have been deprecated after the link was registered,
+     * so only existence is checked. Everything else is validated as in [registerLinkType].
+     */
+    @Synchronized
+    internal fun restoreLinkType(link: LinkType) = addLinkType(link, restoring = true)
+
+    private fun addLinkType(link: LinkType, restoring: Boolean) {
         Names.check("Link type", link.id)
         if (linkTypes.containsKey(link.id)) {
             throw OntologyValidationException("Link type '${link.id}' is already registered")
@@ -140,7 +149,7 @@ open class Ontology {
             val t = objectTypes[end] ?: throw OntologyValidationException(
                 "Link type '${link.id}' refers to unknown object type '$end'"
             )
-            if (t.deprecated) {
+            if (t.deprecated && !restoring) {
                 throw OntologyValidationException("Link type '${link.id}' refers to deprecated type '$end'")
             }
         }
