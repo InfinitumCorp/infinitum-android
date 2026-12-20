@@ -41,6 +41,19 @@ class ObjectStore(
     /** Inserts or replaces the object whose primary key is in [properties]. */
     @Synchronized
     fun upsert(typeId: String, properties: Map<String, Any?>): OntologyObject {
+        val type = checkWrite(typeId, properties)
+        val key = properties.getValue(type.primaryKey).toString()
+        val obj = OntologyObject(typeId, key, type.version, LinkedHashMap(properties), clock.instant())
+        objects.getOrPut(typeId) { LinkedHashMap() }[key] = obj
+        return obj
+    }
+
+    /**
+     * Runs every check [upsert] would run, without writing. Returns the current type.
+     * Used by governed actions for dry runs.
+     */
+    @Synchronized
+    fun checkWrite(typeId: String, properties: Map<String, Any?>): ObjectType {
         val type = ontology.getObjectType(typeId)
             ?: throw OntologyValidationException("Unknown object type '$typeId'")
         if (type.deprecated) {
@@ -49,10 +62,7 @@ class ObjectStore(
             )
         }
         validateValues(type, properties)
-        val key = properties.getValue(type.primaryKey).toString()
-        val obj = OntologyObject(typeId, key, type.version, LinkedHashMap(properties), clock.instant())
-        objects.getOrPut(typeId) { LinkedHashMap() }[key] = obj
-        return obj
+        return type
     }
 
     /**
@@ -106,6 +116,15 @@ class ObjectStore(
         addLink(linkTypeId, sourceKey, targetKey, clock.instant())
 
     private fun addLink(linkTypeId: String, sourceKey: String, targetKey: String, createdAt: Instant): LinkInstance {
+        checkLink(linkTypeId, sourceKey, targetKey)
+        val inst = LinkInstance(linkTypeId, sourceKey, targetKey, createdAt)
+        links.add(inst)
+        return inst
+    }
+
+    /** Runs every check [link] would run, without writing. Used by governed actions for dry runs. */
+    @Synchronized
+    fun checkLink(linkTypeId: String, sourceKey: String, targetKey: String): LinkType {
         val lt = ontology.getLinkType(linkTypeId)
             ?: throw OntologyValidationException("Unknown link type '$linkTypeId'")
         if (get(lt.sourceTypeId, sourceKey) == null) {
@@ -128,10 +147,13 @@ class ObjectStore(
                 "Cardinality ${lt.cardinality} of '$linkTypeId': ${lt.targetTypeId} '$targetKey' already has a source"
             )
         }
-        val inst = LinkInstance(linkTypeId, sourceKey, targetKey, createdAt)
-        links.add(inst)
-        return inst
+        return lt
     }
+
+    /** True if that exact link exists. */
+    @Synchronized
+    fun hasLink(linkTypeId: String, sourceKey: String, targetKey: String): Boolean =
+        links.any { it.linkTypeId == linkTypeId && it.sourceKey == sourceKey && it.targetKey == targetKey }
 
     @Synchronized
     fun unlink(linkTypeId: String, sourceKey: String, targetKey: String): Boolean =

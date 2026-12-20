@@ -91,12 +91,37 @@ Declarative actions bound to objects with ABAC/RBAC policy validation, dry-run c
   every node and edge and keeps the original timestamps. Store it next to the snapshot with the same
   `OntologyStorage` backends.
 
+### Governed actions, policies and audit (`action/`)
+- `ActionType` (via `ActionRegistry`): a declarative action bound to one object type, with one
+  `ActionKind` (CREATE_OBJECT, MODIFY_OBJECT, DELETE_OBJECT, CREATE_LINK, DELETE_LINK), typed
+  `ActionParameter`s (each must match the property type it sets; modify actions can never set the
+  primary key; create actions must take it), an optional `Filter` precondition on the target, its own
+  `allowedRoles`, and a version (a change needs a higher version; history kept).
+- `AccessPolicy` + `TypePolicy` (default deny): per type `readRoles`/`writeRoles` (RBAC), an optional
+  `RowRule` (ABAC: row property must equal a principal attribute; `rowBypassRoles` skip it) and
+  `columnRoles` (column-level: masked on read, refused on write without the role; the primary key cannot
+  be restricted). `Principal` = id, roles, attributes; AI agents are principals too.
+- `ActionExecutor.execute(principal, ActionRequest)`: checks action roles, type write roles, parameter
+  types, target existence and precondition, row rule on the before *and* after state (no moving rows
+  out of or into someone's scope), column rule on touched columns, link far-end scope, and the store's
+  own schema/cardinality checks. `dryRun = true` runs every check and returns the `PlannedChange`
+  (before/after, changed properties) without writing. Result status: COMMITTED, DRY_RUN, DENIED, INVALID.
+- `ActionExecutor.read(principal, type, filter)`: policy-filtered reads with hidden columns removed;
+  filters on hidden columns are refused so they cannot be probed.
+- `AuditLog`: every request (including denied/invalid/dry-run) appends an immutable `AuditEntry`
+  (seq, time, actor, action, target, canonical params, status, detail) whose SHA-256 hash covers the
+  previous entry's hash. No API edits or removes entries. `verify()` recomputes the chain;
+  `toJson()`/`AuditLog.fromJson()` round-trip and refuse any altered, dropped or reordered entry.
+  Pin `head()` elsewhere to also detect truncation of the newest entries.
+
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
-`persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest` (plus the earlier registry, link and metric tests).
+`persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest` (plus the earlier registry, link and metric tests).
 `app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
 and `:app:testDebugUnitTest` (JUnit 4).
 
 ### Extending
 Register new types with `registerObjectType`; to evolve a type, register the next version with added
 optional properties only. Register links after both end types exist.
+Add a governed action by registering an `ActionType` and a `TypePolicy` for its object type (types
+without a policy are unreachable through `ActionExecutor`).
