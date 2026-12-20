@@ -1,0 +1,164 @@
+package com.infinitum.ontology
+
+import java.time.Clock
+import java.time.Instant
+
+/** One stored object. [key] is the primary key value rendered as a string. */
+data class OntologyObject(
+    val typeId: String,
+    val key: String,
+    val typeVersion: Int,
+    val properties: Map<String, Any?>,
+    val updatedAt: Instant,
+)
+
+/** A stored link instance between two objects. */
+data class LinkInstance(
+    val linkTypeId: String,
+    val sourceKey: String,
+    val targetKey: String,
+    val createdAt: Instant,
+)
+
+enum class Direction { OUTGOING, INCOMING, BOTH }
+
+/** A neighbour reached over one link. */
+data class Neighbour(val obj: OntologyObject, val linkTypeId: String, val outgoing: Boolean)
+
+/**
+ * In-memory instance store for an [Ontology]. Every write is checked against the
+ * current object type (unknown properties, missing required values, wrong value types,
+ * deprecated types) and every link against its link type (end types exist, both objects
+ * exist, cardinality). Thread-safe.
+ */
+class ObjectStore(
+    val ontology: Ontology,
+    private val clock: Clock = Clock.systemUTC(),
+) {
+    private val objects = LinkedHashMap<String, LinkedHashMap<String, OntologyObject>>()
+    private val links = LinkedHashSet<LinkInstance>()
+
+    /** Inserts or replaces the object whose primary key is in [properties]. */
+    @Synchronized
+    fun upsert(typeId: String, properties: Map<String, Any?>): OntologyObject {
+        val type = ontology.getObjectType(typeId)
+            ?: throw OntologyValidationException("Unknown object type '$typeId'")
+        if (type.deprecated) {
+            throw OntologyValidationException(
+                "Object type '$typeId' is deprecated" + (type.deprecationNote?.let { ": $it" } ?: "")
+            )
+        }
+        validateValues(type, properties)
+        val key = properties.getValue(type.primaryKey).toString()
+        val obj = OntologyObject(typeId, key, type.version, LinkedHashMap(properties), clock.instant())
+        objects.getOrPut(typeId) { LinkedHashMap() }[key] = obj
+        return obj
+    }
+
+    @Synchronized
+    fun get(typeId: String, key: String): OntologyObject? = objects[typeId]?.get(key)
+
+    /** All objects of [typeId], in insertion order. */
+    @Synchronized
+    fun all(typeId: String): List<OntologyObject> = objects[typeId]?.values?.toList() ?: emptyList()
+
+    /** Deletes the object and every link touching it. Returns false if it did not exist. */
+    @Synchronized
+    fun delete(typeId: String, key: String): Boolean {
+        objects[typeId]?.remove(key) ?: return false
+        links.removeIf { l ->
+            val lt = ontology.getLinkType(l.linkTypeId) ?: return@removeIf false
+            (lt.sourceTypeId == typeId && l.sourceKey == key) || (lt.targetTypeId == typeId && l.targetKey == key)
+        }
+        return true
+    }
+
+    /** Creates a link; both objects must exist and the link type's cardinality must hold. */
+    @Synchronized
+    fun link(linkTypeId: String, sourceKey: String, targetKey: String): LinkInstance {
+        val lt = ontology.getLinkType(linkTypeId)
+            ?: throw OntologyValidationException("Unknown link type '$linkTypeId'")
+        if (get(lt.sourceTypeId, sourceKey) == null) {
+            throw OntologyValidationException("No ${lt.sourceTypeId} '$sourceKey' for link '$linkTypeId'")
+        }
+        if (get(lt.targetTypeId, targetKey) == null) {
+            throw OntologyValidationException("No ${lt.targetTypeId} '$targetKey' for link '$linkTypeId'")
+        }
+        val ofType = links.filter { it.linkTypeId == linkTypeId }
+        if (ofType.any { it.sourceKey == sourceKey && it.targetKey == targetKey }) {
+            throw OntologyValidationException("Link '$linkTypeId' $sourceKey -> $targetKey already exists")
+        }
+        if (lt.cardinality.singleTargetPerSource && ofType.any { it.sourceKey == sourceKey }) {
+            throw OntologyValidationException(
+                "Cardinality ${lt.cardinality} of '$linkTypeId': ${lt.sourceTypeId} '$sourceKey' already has a target"
+            )
+        }
+        if (lt.cardinality.singleSourcePerTarget && ofType.any { it.targetKey == targetKey }) {
+            throw OntologyValidationException(
+                "Cardinality ${lt.cardinality} of '$linkTypeId': ${lt.targetTypeId} '$targetKey' already has a source"
+            )
+        }
+        val inst = LinkInstance(linkTypeId, sourceKey, targetKey, clock.instant())
+        links.add(inst)
+        return inst
+    }
+
+    @Synchronized
+    fun unlink(linkTypeId: String, sourceKey: String, targetKey: String): Boolean =
+        links.removeIf { it.linkTypeId == linkTypeId && it.sourceKey == sourceKey && it.targetKey == targetKey }
+
+    @Synchronized
+    fun links(): List<LinkInstance> = links.toList()
+
+    /**
+     * Objects one hop from ([typeId], [key]). Bidirectional links are returned for every
+     * [direction] and reported as outgoing from both ends; a self-link appears once.
+     * [linkTypeId] restricts the hop to one link type.
+     */
+    @Synchronized
+    fun neighbours(
+        typeId: String,
+        key: String,
+        direction: Direction = Direction.BOTH,
+        linkTypeId: String? = null,
+    ): List<Neighbour> {
+        val out = ArrayList<Neighbour>()
+        for (l in links) {
+            if (linkTypeId != null && l.linkTypeId != linkTypeId) continue
+            val lt = ontology.getLinkType(l.linkTypeId) ?: continue
+            val fromSource = lt.sourceTypeId == typeId && l.sourceKey == key
+            val fromTarget = lt.targetTypeId == typeId && l.targetKey == key
+            if (fromSource) {
+                if (lt.isBidirectional || direction != Direction.INCOMING) {
+                    get(lt.targetTypeId, l.targetKey)?.let { out.add(Neighbour(it, l.linkTypeId, true)) }
+                }
+            } else if (fromTarget) {
+                if (lt.isBidirectional || direction != Direction.OUTGOING) {
+                    get(lt.sourceTypeId, l.sourceKey)?.let { out.add(Neighbour(it, l.linkTypeId, lt.isBidirectional)) }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun validateValues(type: ObjectType, properties: Map<String, Any?>) {
+        val unknown = properties.keys - type.properties.keys
+        if (unknown.isNotEmpty()) {
+            throw OntologyValidationException("Unknown properties $unknown for '${type.id}' v${type.version}")
+        }
+        for (name in type.requiredProperties) {
+            if (properties[name] == null) {
+                throw OntologyValidationException("'${type.id}' requires '$name'")
+            }
+        }
+        for ((name, value) in properties) {
+            if (value == null) continue
+            val kind = type.properties.getValue(name)
+            if (!kind.accepts(value)) {
+                throw OntologyValidationException(
+                    "'${type.id}.$name' expects $kind, got ${value::class.simpleName}"
+                )
+            }
+        }
+    }
+}
