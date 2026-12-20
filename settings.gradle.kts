@@ -18,3 +18,4 @@ rootProject.name = "infinitum-android"
 
 include(":crypto")
 include(":app")
+include(":ontology")
