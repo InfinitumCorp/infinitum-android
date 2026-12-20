@@ -76,9 +76,24 @@ Declarative actions bound to objects with ABAC/RBAC policy validation, dry-run c
     16 MiB read cap) for non-sensitive data and tooling.
 - `OntologyPersistence(storage, name).save(store)` / `.load()` (null when nothing was saved).
 
+### Lineage and impact analysis (`lineage/LineageGraph.kt`)
+- Nodes (`LineageNode`): `SOURCE`, `TRANSFORM`, `OBJECT_TYPE`, `FIELD` (`Type.property`), `METRIC`,
+  `CONSUMER` (agents/services). Object-type and field nodes must exist in the `Ontology`.
+- `addEdge(from, to, recordedBy, note)` records "`to` depends on `from`" with a timestamp (injectable
+  `Clock`) and actor. Nothing flows into a SOURCE or out of a CONSUMER, self-loops and cycles are refused,
+  duplicates are ignored. The graph is append-only.
+- `recordMetric(metric, by)` wires a `GovernedMetric` to its object type and every field it reads
+  (aggregated property and all filter properties).
+- `impact(node, maxDepth)` lists everything downstream (breadth-first, with depth and path);
+  `report.consumers` gives the affected agents/services. Impact of an object type also covers everything
+  downstream of its fields. `upstream(node)` gives provenance. Depth is limited to 1..64 (default 16).
+- `toJson()` / `LineageGraph.fromJson(text, ontology)` round-trip deterministically; loading re-validates
+  every node and edge and keeps the original timestamps. Store it next to the snapshot with the same
+  `OntologyStorage` backends.
+
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
-`persist/OntologyPersistenceTest`, `persist/JsonTest` (plus the earlier registry, link and metric tests).
+`persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest` (plus the earlier registry, link and metric tests).
 `app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
 and `:app:testDebugUnitTest` (JUnit 4).
 
