@@ -38,11 +38,49 @@ Declarative actions bound to objects with ABAC/RBAC policy validation, dry-run c
 - `neighbours(typeId, key, direction, linkTypeId?)`: one-hop traversal. Bidirectional links appear from both
   ends in every direction.
 - `delete` removes the object and every link touching it.
-- Storage is in memory for now; persistence through the app's `EncryptedRecordStore` is the next step.
+- Storage is in memory; save and load it with `OntologyPersistence` (below).
+
+### Filters (`Filter.kt`)
+- Typed predicates: `Eq`, `Ne`, `In`, `Compare` (`GT`/`GTE`/`LT`/`LTE`; not on BOOLEAN), `IsNull`,
+  `And`, `Or`, `Not`. `validate(type)` checks property names and value types up front.
+- Int and Long (and other numbers) compare by value, so `Eq("size", 300)` matches a stored `300L`.
+
+### Governed metrics (`metric/GovernedMetric.kt`)
+- `GovernedMetric(id, objectType, aggregation, property?, filter?, version, description, owner)` with
+  `COUNT`, `COUNT_DISTINCT`, `SUM`, `AVG`, `MIN`, `MAX`. This is the one canonical computation for that id.
+- `GovernedMetricRegistry(ontology)` checks on registration: lower_snake_case id, live (non-deprecated)
+  type, property exists, SUM/AVG need INTEGER/DOUBLE, MIN/MAX need a number or TIMESTAMP, COUNT takes no
+  property, filter is valid. Changing a metric needs a higher version; `versionHistory(id)` keeps all.
+- `evaluate(store, metricId, groupBy)` returns `MetricResult` rows (group values, value, object count),
+  sorted by group values. Nulls are skipped by SUM/AVG/MIN/MAX (SUM of nothing is 0, AVG/MIN/MAX null).
+  With no group-by there is always exactly one row.
+- The older free-text `MetricDefinition` / `MetricRegistry` is kept for compatibility; new code should use
+  `GovernedMetric`.
+
+### Persistence (`persist/`)
+- `OntologySnapshot.encode(store)` writes the whole ontology (every object type version, link types) plus
+  objects and links as UTF-8 JSON; `decode(bytes)` builds a fresh `Ontology` + `ObjectStore`.
+- Restore is not trusted: type history is replayed through `registerObjectType`, and every object and link is
+  re-validated (property types, required values, primary key, cardinality). Objects of types deprecated since
+  they were written are restored. Type versions and timestamps are kept.
+- Values are tagged with their runtime kind, so Int/Long, Float/Double and Instant vs epoch-ms come back
+  exactly; encoding is deterministic (encode -> decode -> encode is byte-identical).
+- The body carries a SHA-256 digest that catches accidental damage. It is not a security control.
+- Any failure (bad format, checksum, invalid UTF-8, JSON nesting deeper than 64, rule violations) throws
+  `OntologyPersistenceException`.
+- Storage backends implement `OntologyStorage` (`read(name)` / atomic `write(name, bytes)`, names
+  `[A-Za-z0-9_-]{1,64}`):
+  - On device, use the encrypted record store (inf512-v1 envelopes, one per snapshot, max 1 MiB):
+    `OntologyStorage.of({ records.get("ontology", it) }, { n, b -> records.put("ontology", n, b) })`.
+  - `FileOntologyStorage(dir)` writes plain `<name>.ontology.json` files (temp file, fsync, atomic rename,
+    16 MiB read cap) for non-sensitive data and tooling.
+- `OntologyPersistence(storage, name).save(store)` / `.load()` (null when nothing was saved).
 
 ### Tests
-`ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest` (plus the earlier registry, link and
-metric tests). Gradle: `./gradlew :ontology:test` (JUnit 4).
+`ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
+`persist/OntologyPersistenceTest`, `persist/JsonTest` (plus the earlier registry, link and metric tests).
+`app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
+and `:app:testDebugUnitTest` (JUnit 4).
 
 ### Extending
 Register new types with `registerObjectType`; to evolve a type, register the next version with added
