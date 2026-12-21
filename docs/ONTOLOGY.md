@@ -163,7 +163,9 @@ types and lineage the caller cannot read; requests are capped at 256 KiB; failur
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
 `persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest`,
-`query/QueryEngineTest` (plus the earlier registry, link and metric tests).
+`query/QueryEngineTest`, `agent/AgentToolSurfaceTest`, `seed/InfinitumDomainTest`, `persist/DomainPersistenceTest`,
+`persist/RestoredDomainAgentTest` (agent writes survive save and restore, agents stay read-only, audit chain verifies)
+(plus the earlier registry, link and metric tests).
 `app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
 and `:app:testDebugUnitTest` (JUnit 4).
 
