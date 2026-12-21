@@ -21,7 +21,7 @@ class JsonTest {
     fun rejectsMalformedInput() {
         for (bad in listOf(
             "", "{", "[1,]", "{\"a\":1,}", "{\"a\" 1}", "01", "-", "1.", "1e", "tru", "\"\\x\"", "\"\u0001\"",
-            "\"abc", "{\"a\":1,\"a\":2}", "1 2", "1e400", "[".repeat(Json.MAX_DEPTH + 2) + "]".repeat(Json.MAX_DEPTH + 2),
+            "\"abc", "\"\\u+041\"", "\"\\u-001\"", "\"\\u00g1\"", "{\"a\":1,\"a\":2}", "1 2", "1e400", "[".repeat(Json.MAX_DEPTH + 2) + "]".repeat(Json.MAX_DEPTH + 2),
         )) {
             assertThrows("input: $bad", Json.ParseException::class.java) { Json.parse(bad) }
         }

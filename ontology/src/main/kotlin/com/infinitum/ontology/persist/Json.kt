@@ -167,7 +167,9 @@ internal object Json {
                             't' -> sb.append('\t')
                             'u' -> {
                                 if (i + 4 > s.length) fail("bad unicode escape")
-                                val code = s.substring(i, i + 4).toIntOrNull(16) ?: fail("bad unicode escape")
+                                val hex = s.substring(i, i + 4)
+                                if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) fail("bad unicode escape")
+                                val code = hex.toInt(16)
                                 sb.append(code.toChar())
                                 i += 4
                             }
