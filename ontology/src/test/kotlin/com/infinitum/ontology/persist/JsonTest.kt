@@ -28,4 +28,14 @@ class JsonTest {
         assertThrows(IllegalArgumentException::class.java) { Json.write(Double.NaN) }
         assertThrows(IllegalArgumentException::class.java) { Json.write(Any()) }
     }
+
+    @Test
+    fun writeRejectsCyclicStructuresInsteadOfOverflowingStack() {
+        val cyclic = arrayListOf<Any?>()
+        cyclic.add(cyclic)
+        assertThrows(IllegalArgumentException::class.java) { Json.write(cyclic) }
+        var ok: Any? = 1L
+        repeat(Json.MAX_DEPTH) { ok = listOf(ok) }
+        assertEquals(ok, Json.parse(Json.write(ok)))
+    }
 }

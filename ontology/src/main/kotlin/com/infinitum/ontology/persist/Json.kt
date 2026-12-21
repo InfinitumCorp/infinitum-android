@@ -13,9 +13,10 @@ internal object Json {
 
     class ParseException(message: String) : IllegalArgumentException(message)
 
-    fun write(value: Any?): String = StringBuilder().also { write(it, value) }.toString()
+    fun write(value: Any?): String = StringBuilder().also { write(it, value, 0) }.toString()
 
-    private fun write(sb: StringBuilder, v: Any?) {
+    private fun write(sb: StringBuilder, v: Any?, depth: Int) {
+        require(depth <= MAX_DEPTH) { "nesting too deep (cyclic structure?)" }
         when (v) {
             null -> sb.append("null")
             is String -> writeString(sb, v)
@@ -33,7 +34,7 @@ internal object Json {
                     first = false
                     writeString(sb, k as String)
                     sb.append(':')
-                    write(sb, x)
+                    write(sb, x, depth + 1)
                 }
                 sb.append('}')
             }
@@ -41,7 +42,7 @@ internal object Json {
                 sb.append('[')
                 v.forEachIndexed { i, x ->
                     if (i > 0) sb.append(',')
-                    write(sb, x)
+                    write(sb, x, depth + 1)
                 }
                 sb.append(']')
             }
