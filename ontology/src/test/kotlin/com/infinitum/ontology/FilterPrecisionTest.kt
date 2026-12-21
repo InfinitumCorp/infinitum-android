@@ -33,4 +33,10 @@ class FilterPrecisionTest {
         assertTrue(Filter.Compare("p", Filter.Op.GT, 5.0).matches(obj(Double.POSITIVE_INFINITY)))
         assertFalse(Filter.Compare("p", Filter.Op.GTE, 5.0).matches(obj(Double.NaN)))
     }
+
+    @Test fun nanNeverEqualsAnythingIncludingItself() {
+        assertFalse(Filter.Eq("p", Double.NaN).matches(obj(Double.NaN)))
+        assertFalse(Filter.In("p", setOf(Double.NaN)).matches(obj(Double.NaN)))
+        assertTrue(Filter.Ne("p", Double.NaN).matches(obj(Double.NaN)))
+    }
 }

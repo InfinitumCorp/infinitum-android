@@ -102,6 +102,8 @@ sealed class Filter {
         }
 
         internal fun same(a: Any, b: Any): Boolean {
+            if ((a is Double && a.isNaN()) || (a is Float && a.isNaN())) return false
+            if ((b is Double && b.isNaN()) || (b is Float && b.isNaN())) return false
             if (a == b) return true
             return compareNumbers(a, b) == 0
         }
