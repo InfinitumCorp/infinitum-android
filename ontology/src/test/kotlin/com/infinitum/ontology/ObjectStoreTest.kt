@@ -177,4 +177,14 @@ class ObjectStoreTest {
         assertEquals(5L, stored.properties["age"])
         assertEquals(5L, s.get("User", "m1")!!.properties["age"])
     }
+
+    @Test
+    fun nonFiniteDoublesAreRejected() {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertThrows(OntologyValidationException::class.java) {
+                s.upsert("Device", mapOf("deviceId" to "d", "active" to true, "battery" to bad))
+            }
+        }
+        s.upsert("Device", mapOf("deviceId" to "ok", "active" to true, "battery" to 0.5f))
+    }
 }
