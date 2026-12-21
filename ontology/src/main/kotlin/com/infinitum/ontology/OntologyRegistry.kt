@@ -72,7 +72,13 @@ open class Ontology {
 
     /** Registers a new type, or a higher version of an existing one. */
     @Synchronized
-    fun registerObjectType(type: ObjectType) {
+    fun registerObjectType(supplied: ObjectType) {
+        // Snapshot the collections so later mutation by the caller cannot alter a registered type.
+        val type = supplied.copy(
+            properties = java.util.Collections.unmodifiableMap(LinkedHashMap(supplied.properties)),
+            required = java.util.Collections.unmodifiableSet(LinkedHashSet(supplied.required)),
+            tags = java.util.Collections.unmodifiableMap(LinkedHashMap(supplied.tags)),
+        )
         validateShape(type)
         val existing = objectTypes[type.id]
         if (existing != null) {
