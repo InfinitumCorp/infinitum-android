@@ -30,6 +30,12 @@ class JsonTest {
     }
 
     @Test
+    fun writeRejectsNonStringMapKeysWithIllegalArgument() {
+        assertThrows(IllegalArgumentException::class.java) { Json.write(mapOf(1 to "x")) }
+        assertThrows(IllegalArgumentException::class.java) { Json.write(mapOf<Any?, Any?>(null to "x")) }
+    }
+
+    @Test
     fun writeRejectsCyclicStructuresInsteadOfOverflowingStack() {
         val cyclic = arrayListOf<Any?>()
         cyclic.add(cyclic)

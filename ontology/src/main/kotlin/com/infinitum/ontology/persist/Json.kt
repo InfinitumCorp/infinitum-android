@@ -32,7 +32,8 @@ internal object Json {
                 for ((k, x) in v) {
                     if (!first) sb.append(',')
                     first = false
-                    writeString(sb, k as String)
+                    require(k is String) { "object keys must be strings, got ${k?.let { it::class.simpleName }}" }
+                    writeString(sb, k)
                     sb.append(':')
                     write(sb, x, depth + 1)
                 }
