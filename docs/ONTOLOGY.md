@@ -141,6 +141,25 @@ Declarative actions bound to objects with ABAC/RBAC policy validation, dry-run c
   columns, or the call is refused. A caller whose row scope is empty gets an empty grouping (or one
   zero row when there is no group-by).
 
+### Agent tool surface (`agent/AgentToolSurface.kt`)
+MCP-style tools for AI agents over `QueryEngine`, `ActionExecutor`, the metric registry and (optionally) the
+lineage graph. The Android app has no HTTP server, so the surface is transport-neutral: `tools()` returns
+descriptors (name, description, JSON-Schema), `call`/`callJson` runs one tool, and `handleRpc` speaks
+JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`), so any host (a service, a local bridge, an MCP
+server) can expose it unchanged.
+
+Tools: `ontology_describe` (catalogue of what the caller may use), `ontology_search`, `ontology_get`,
+`ontology_neighbours`, `ontology_traverse`, `ontology_paths`, `ontology_aggregate` (governed metric, never
+recomputed by the agent), `ontology_action_run` and `ontology_lineage` (downstream impact or upstream provenance).
+Filters are JSON: `{"op":"and","parts":[{"op":"gte","property":"points","value":5},{"op":"eq","property":"status","value":"open"}]}`
+(ops: eq ne gt gte lt lte in isNull and or not; nested at most 16 deep).
+
+Safety rules: the `Principal` comes from the host, never from the request (extra arguments such as
+`principal` are rejected); every call goes through the same RBAC/ABAC/column checks and audit log as in-process
+code; `ontology_action_run` is a dry run unless `dryRun:false` is passed; plans and the catalogue omit columns,
+types and lineage the caller cannot read; requests are capped at 256 KiB; failures are `{"error":{"code":
+"invalid"|"denied"|"internal","message":..}}` with no stack traces. Timestamps are epoch milliseconds.
+
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
 `persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest`,
