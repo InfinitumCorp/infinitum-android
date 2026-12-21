@@ -173,3 +173,17 @@ optional properties only. Register links after both end types exist.
 Add a governed action by registering an `ActionType` and a `TypePolicy` for its object type (types
 without a policy are unreachable through `ActionExecutor`). Query it through `QueryEngine`; an AI
 agent is just a `Principal`, so give it the roles and attributes it should have and nothing else.
+
+## App domain seed (`seed/InfinitumDomain`)
+
+`InfinitumDomain.create()` wires every layer above around this app's own data model:
+`MasterVault` (inf512 vault metadata), `RecordPurpose` (the purpose namespace of
+`EncryptedRecordStore`) and `EncryptedRecord` (metadata of one sealed record). Links:
+`sealsRecord` (vault -> record) and `classifiesRecord` (purpose -> record). Governed metrics:
+`record_count`, `record_bytes_total`, `large_record_count`. Actions: `registerVault`,
+`registerPurpose`, `registerRecord`, `reclassifyRecord`, `purgeRecord`, `sealUnderVault`,
+`classifyRecord`. Roles: owner, service, auditor, agent; agents are read-only and the
+`sensitivity` column is hidden from them. Lineage runs `EncryptedRecordStore` ->
+`Inf5Codec.seal` -> `EncryptedRecord` -> metrics -> `ontology-agent`. Only metadata is modelled:
+record contents and key material never enter the ontology. Snapshots can be saved through
+`OntologyStorage` backed by `EncryptedRecordStore`.
