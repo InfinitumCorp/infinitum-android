@@ -163,7 +163,9 @@ types and lineage the caller cannot read; requests are capped at 256 KiB; failur
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
 `persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest`,
-`query/QueryEngineTest` (plus the earlier registry, link and metric tests).
+`query/QueryEngineTest`, `agent/AgentToolSurfaceTest`, `seed/InfinitumDomainTest`, `persist/DomainPersistenceTest`,
+`persist/RestoredDomainAgentTest` (agent writes survive save and restore, agents stay read-only, audit chain verifies)
+(plus the earlier registry, link and metric tests).
 `app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
 and `:app:testDebugUnitTest` (JUnit 4).
 
@@ -197,3 +199,10 @@ first so a crash between the two writes never loses audited changes. `load()` re
 domain when nothing is saved; otherwise it rebuilds the code-defined parts (metrics, actions,
 policies, lineage) around the restored store and verifies the audit chain. A tampered audit
 log throws `AuditIntegrityException`; a damaged snapshot throws `OntologyPersistenceException`.
+
+## App service (`app/OntologyService`)
+
+`OntologyService(records)` is the app-side entry point: `load()` restores the domain (or builds a
+fresh one) and `save(domain)` persists it, both through `EncryptedRecordStore` under the reserved
+purpose `ontology`. On disk the snapshots are inf512-v1 envelopes, so object and audit data are
+unreadable without the master. Covered by `OntologyServiceTest`.
