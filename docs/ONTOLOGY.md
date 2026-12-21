@@ -173,3 +173,27 @@ optional properties only. Register links after both end types exist.
 Add a governed action by registering an `ActionType` and a `TypePolicy` for its object type (types
 without a policy are unreachable through `ActionExecutor`). Query it through `QueryEngine`; an AI
 agent is just a `Principal`, so give it the roles and attributes it should have and nothing else.
+
+## App domain seed (`seed/InfinitumDomain`)
+
+`InfinitumDomain.create()` wires every layer above around this app's own data model:
+`MasterVault` (inf512 vault metadata), `RecordPurpose` (the purpose namespace of
+`EncryptedRecordStore`) and `EncryptedRecord` (metadata of one sealed record). Links:
+`sealsRecord` (vault -> record) and `classifiesRecord` (purpose -> record). Governed metrics:
+`record_count`, `record_bytes_total`, `large_record_count`. Actions: `registerVault`,
+`registerPurpose`, `registerRecord`, `reclassifyRecord`, `purgeRecord`, `sealUnderVault`,
+`classifyRecord`. Roles: owner, service, auditor, agent; agents are read-only and the
+`sensitivity` column is hidden from them. Lineage runs `EncryptedRecordStore` ->
+`Inf5Codec.seal` -> `EncryptedRecord` -> metrics -> `ontology-agent`. Only metadata is modelled:
+record contents and key material never enter the ontology. Snapshots can be saved through
+`OntologyStorage` backed by `EncryptedRecordStore`.
+
+## Persisting the app domain
+
+`DomainPersistence(storage)` saves an `InfinitumDomain` as two snapshots in any
+`OntologyStorage` (on Android, the encrypted record store): the object store
+(`domain-objects`) and the hash-chained audit log (`domain-audit`). The audit log is written
+first so a crash between the two writes never loses audited changes. `load()` returns a fresh
+domain when nothing is saved; otherwise it rebuilds the code-defined parts (metrics, actions,
+policies, lineage) around the restored store and verifies the audit chain. A tampered audit
+log throws `AuditIntegrityException`; a damaged snapshot throws `OntologyPersistenceException`.
