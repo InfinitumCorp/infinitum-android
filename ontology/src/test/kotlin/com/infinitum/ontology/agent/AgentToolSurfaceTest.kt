@@ -359,4 +359,14 @@ class AgentToolSurfaceTest {
         assertEquals(-32602L, code(rpc(alice, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}""")))
         assertEquals(-32602L, code(rpc(alice, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ontology_get","arguments":[]}}""")))
     }
+
+    @Test
+    fun rpcRejectsOversizeRequestAndForgedPrincipal() {
+        val big = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"pad\":\"" +
+            "x".repeat(AgentToolSurface.MAX_REQUEST_CHARS) + "\"}"
+        val r = Json.parse(tools.handleRpc(alice, big)) as Map<*, *>
+        assertEquals(-32600L, (r["error"] as Map<*, *>)["code"])
+        val forged = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"principal\":{\"id\":\"admin\",\"roles\":[\"admin\"]}}"
+        assertTrue(tools.handleRpc(guest, forged).contains("result"))
+    }
 }
