@@ -89,13 +89,16 @@ class GovernedMetricRegistry(private val ontology: Ontology) {
         groupBy.forEach { Filter.checkProperty(type, it) }
 
         val matching = store.all(metric.objectType).filter { metric.filter?.matches(it) ?: true }
-        val groups = LinkedHashMap<List<Any?>, MutableList<OntologyObject>>()
+        // Keyed by canonical value so Int 1 / Long 1 / Double 1.0 share one group; the row
+        // reports the first value seen for the group.
+        val groups = LinkedHashMap<List<Any?>, Pair<List<Any?>, MutableList<OntologyObject>>>()
         for (o in matching) {
-            groups.getOrPut(groupBy.map { o.properties[it] }) { mutableListOf() }.add(o)
+            val key = groupBy.map { o.properties[it] }
+            groups.getOrPut(key.map(::canonical)) { key to mutableListOf() }.second.add(o)
         }
-        if (groupBy.isEmpty() && groups.isEmpty()) groups[emptyList()] = mutableListOf()
+        if (groupBy.isEmpty() && groups.isEmpty()) groups[emptyList()] = emptyList<Any?>() to mutableListOf()
 
-        val rows = groups.map { (key, objs) ->
+        val rows = groups.values.map { (key, objs) ->
             MetricRow(groupBy.zip(key).toMap(), aggregate(metric, objs), objs.size)
         }.sortedWith { a, b -> compareGroups(groupBy, a.group, b.group) }
         return MetricResult(metric.id, metric.version, groupBy, rows)
@@ -104,7 +107,7 @@ class GovernedMetricRegistry(private val ontology: Ontology) {
     private fun aggregate(m: GovernedMetric, objs: List<OntologyObject>): Double? {
         if (m.aggregation == Aggregation.COUNT) return objs.size.toDouble()
         val raw = objs.mapNotNull { it.properties[m.property!!] }
-        if (m.aggregation == Aggregation.COUNT_DISTINCT) return raw.toSet().size.toDouble()
+        if (m.aggregation == Aggregation.COUNT_DISTINCT) return raw.map(::canonical).toSet().size.toDouble()
         val nums = raw.mapNotNull { Filter.numeric(it) }
         if (nums.isEmpty()) return if (m.aggregation == Aggregation.SUM) 0.0 else null
         return when (m.aggregation) {
@@ -143,6 +146,17 @@ class GovernedMetricRegistry(private val ontology: Ontology) {
 
     private companion object {
         val ID = Regex("^[a-z][a-z0-9_]{0,63}$")
+
+        /** Normalizes numerically equal values (Int/Long/Float/Double, -0.0) to one representation. */
+        fun canonical(v: Any?): Any? {
+            val d = when (v) {
+                is Int -> return v.toLong()
+                is Float -> v.toDouble()
+                is Double -> v
+                else -> return v
+            }
+            return if (d == Math.rint(d) && Math.abs(d) < 9.007199254740992E15) d.toLong() else d
+        }
 
         fun compareGroups(keys: List<String>, a: Map<String, Any?>, b: Map<String, Any?>): Int {
             for (k in keys) {
