@@ -187,3 +187,13 @@ agent is just a `Principal`, so give it the roles and attributes it should have 
 `Inf5Codec.seal` -> `EncryptedRecord` -> metrics -> `ontology-agent`. Only metadata is modelled:
 record contents and key material never enter the ontology. Snapshots can be saved through
 `OntologyStorage` backed by `EncryptedRecordStore`.
+
+## Persisting the app domain
+
+`DomainPersistence(storage)` saves an `InfinitumDomain` as two snapshots in any
+`OntologyStorage` (on Android, the encrypted record store): the object store
+(`domain-objects`) and the hash-chained audit log (`domain-audit`). The audit log is written
+first so a crash between the two writes never loses audited changes. `load()` returns a fresh
+domain when nothing is saved; otherwise it rebuilds the code-defined parts (metrics, actions,
+policies, lineage) around the restored store and verifies the audit chain. A tampered audit
+log throws `AuditIntegrityException`; a damaged snapshot throws `OntologyPersistenceException`.

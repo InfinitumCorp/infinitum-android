@@ -54,9 +54,11 @@ class InfinitumDomain private constructor(
         const val LARGE_RECORD_BYTES = 65_536L
 
         /** Builds the full domain around [store] contents (default: a new empty ontology). */
-        fun create(audit: AuditLog = AuditLog()): InfinitumDomain {
-            val o = Ontology()
-            o.registerObjectType(
+        fun create(audit: AuditLog = AuditLog(), restored: ObjectStore? = null): InfinitumDomain {
+            val o = restored?.ontology ?: Ontology()
+            fun ensure(t: ObjectType) { if (o.getObjectType(t.id) == null) o.registerObjectType(t) }
+            fun ensureLink(l: LinkType) { if (o.getLinkType(l.id) == null) o.registerLinkType(l) }
+            ensure(
                 ObjectType(
                     VAULT, 1,
                     properties = linkedMapOf(
@@ -70,7 +72,7 @@ class InfinitumDomain private constructor(
                     tags = mapOf("domain" to "crypto"),
                 )
             )
-            o.registerObjectType(
+            ensure(
                 ObjectType(
                     PURPOSE, 1,
                     properties = linkedMapOf(
@@ -83,7 +85,7 @@ class InfinitumDomain private constructor(
                     tags = mapOf("domain" to "crypto"),
                 )
             )
-            o.registerObjectType(
+            ensure(
                 ObjectType(
                     RECORD, 1,
                     properties = linkedMapOf(
@@ -100,10 +102,10 @@ class InfinitumDomain private constructor(
                     tags = mapOf("domain" to "crypto", "pii" to "possible"),
                 )
             )
-            o.registerLinkType(LinkType("sealsRecord", VAULT, RECORD, Cardinality.ONE_TO_MANY, description = "Vault whose master sealed the record"))
-            o.registerLinkType(LinkType("classifiesRecord", PURPOSE, RECORD, Cardinality.ONE_TO_MANY, description = "Purpose the record is filed under"))
+            ensureLink(LinkType("sealsRecord", VAULT, RECORD, Cardinality.ONE_TO_MANY, description = "Vault whose master sealed the record"))
+            ensureLink(LinkType("classifiesRecord", PURPOSE, RECORD, Cardinality.ONE_TO_MANY, description = "Purpose the record is filed under"))
 
-            val store = ObjectStore(o)
+            val store = restored ?: ObjectStore(o)
             val metrics = GovernedMetricRegistry(o)
             metrics.register(GovernedMetric("record_count", RECORD, Aggregation.COUNT, description = "Sealed records", owner = ROLE_OWNER))
             metrics.register(GovernedMetric("record_bytes_total", RECORD, Aggregation.SUM, "sizeBytes", description = "Sealed bytes", owner = ROLE_OWNER))
