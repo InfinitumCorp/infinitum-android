@@ -137,6 +137,25 @@ class ObjectStoreTest {
     }
 
     @Test
+    fun sameTypeDirectedLinkRespectsDirection() {
+        o.registerLinkType(LinkType("manages", "User", "User", Cardinality.ONE_TO_MANY))
+        s.link("manages", "u1", "u2")
+
+        val fromBoss = s.neighbours("User", "u1", Direction.OUTGOING, "manages").single()
+        assertEquals("u2", fromBoss.obj.key)
+        assertTrue(fromBoss.outgoing)
+        assertTrue(s.neighbours("User", "u1", Direction.INCOMING, "manages").isEmpty())
+
+        val fromReport = s.neighbours("User", "u2", Direction.INCOMING, "manages").single()
+        assertEquals("u1", fromReport.obj.key)
+        assertFalse(fromReport.outgoing)
+        assertTrue(s.neighbours("User", "u2", Direction.OUTGOING, "manages").isEmpty())
+
+        assertTrue(s.delete("User", "u2"))
+        assertTrue(s.links().isEmpty())
+    }
+
+    @Test
     fun deleteRemovesTouchingLinks() {
         s.link("owns", "u1", "d1")
         s.link("shares", "u2", "d1")
@@ -145,5 +164,27 @@ class ObjectStoreTest {
         assertFalse(s.delete("Device", "d1"))
         assertEquals(listOf("owns" to "d2"), s.links().map { it.linkTypeId to it.targetKey })
         assertEquals(listOf("d2"), s.neighbours("User", "u1").map { it.obj.key })
+    }
+
+    @Test
+    fun returnedObjectsCannotMutateStoredState() {
+        val src = linkedMapOf<String, Any?>("userId" to "m1", "age" to 5L)
+        val stored = s.upsert("User", src)
+        src["age"] = 99L
+        @Suppress("UNCHECKED_CAST")
+        val props = s.get("User", "m1")!!.properties as MutableMap<String, Any?>
+        assertThrows(UnsupportedOperationException::class.java) { props["age"] = 1L }
+        assertEquals(5L, stored.properties["age"])
+        assertEquals(5L, s.get("User", "m1")!!.properties["age"])
+    }
+
+    @Test
+    fun nonFiniteDoublesAreRejected() {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertThrows(OntologyValidationException::class.java) {
+                s.upsert("Device", mapOf("deviceId" to "d", "active" to true, "battery" to bad))
+            }
+        }
+        s.upsert("Device", mapOf("deviceId" to "ok", "active" to true, "battery" to 0.5f))
     }
 }

@@ -144,13 +144,14 @@ class AuditLog {
             MessageDigest.getInstance("SHA-256").digest(Json.write(body).toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
 
-        /** JSON-safe, deterministic copy: keys sorted, Instants as epoch ms, Floats widened. */
+        /** JSON-safe, deterministic copy: keys sorted, Instants as epoch ms, Floats widened, non-finite numbers as strings. */
         internal fun canonical(params: Map<String, Any?>): Map<String, Any?> =
             params.keys.sorted().associateWithTo(LinkedHashMap()) { k ->
                 when (val v = params[k]) {
                     is Instant -> v.toEpochMilli()
-                    is Float -> v.toDouble()
-                    null, is String, is Boolean, is Int, is Long, is Double -> if (v is Int) v.toLong() else v
+                    is Float -> if (v.isFinite()) v.toDouble() else v.toString()
+                    is Double -> if (v.isFinite()) v else v.toString()
+                    null, is String, is Boolean, is Int, is Long -> if (v is Int) v.toLong() else v
                     else -> v.toString()
                 }
             }

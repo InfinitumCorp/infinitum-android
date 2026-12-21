@@ -43,7 +43,7 @@ class ObjectStore(
     fun upsert(typeId: String, properties: Map<String, Any?>): OntologyObject {
         val type = checkWrite(typeId, properties)
         val key = properties.getValue(type.primaryKey).toString()
-        val obj = OntologyObject(typeId, key, type.version, LinkedHashMap(properties), clock.instant())
+        val obj = OntologyObject(typeId, key, type.version, frozen(properties), clock.instant())
         objects.getOrPut(typeId) { LinkedHashMap() }[key] = obj
         return obj
     }
@@ -83,7 +83,7 @@ class ObjectStore(
         }
         val byKey = objects.getOrPut(obj.typeId) { LinkedHashMap() }
         if (byKey.containsKey(key)) throw OntologyValidationException("Duplicate ${obj.typeId} '$key'")
-        byKey[key] = obj.copy(properties = LinkedHashMap(obj.properties))
+        byKey[key] = obj.copy(properties = frozen(obj.properties))
     }
 
     /** Snapshot restore: checks the link like [link] but keeps its creation time. */
@@ -192,6 +192,10 @@ class ObjectStore(
         }
         return out
     }
+
+    /** Read-only copy, so callers holding a returned object cannot mutate stored state. */
+    private fun frozen(p: Map<String, Any?>): Map<String, Any?> =
+        java.util.Collections.unmodifiableMap(LinkedHashMap(p))
 
     private fun validateValues(type: ObjectType, properties: Map<String, Any?>) {
         val unknown = properties.keys - type.properties.keys

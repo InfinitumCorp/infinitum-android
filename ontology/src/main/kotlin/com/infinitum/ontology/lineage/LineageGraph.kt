@@ -72,6 +72,12 @@ class LineageGraph(private val ontology: Ontology, private val clock: Clock = Cl
     @Synchronized
     fun addNode(node: LineageNode): LineageNode {
         nodes[node.key]?.let { return it }
+        validateNode(node)
+        nodes[node.key] = node
+        return node
+    }
+
+    private fun validateNode(node: LineageNode) {
         if (!NAME.matches(node.name)) throw OntologyValidationException("Invalid lineage node name '${node.name}'")
         when (node.kind) {
             NodeKind.OBJECT_TYPE -> {
@@ -87,8 +93,6 @@ class LineageGraph(private val ontology: Ontology, private val clock: Clock = Cl
             }
             else -> if (node.field != null) throw OntologyValidationException("${node.kind} node takes no field")
         }
-        nodes[node.key] = node
-        return node
     }
 
     /**
@@ -105,6 +109,9 @@ class LineageGraph(private val ontology: Ontology, private val clock: Clock = Cl
         if (from.key == to.key) throw OntologyValidationException("Lineage edge '${from.key}' points at itself")
         if (to.kind == NodeKind.SOURCE) throw OntologyValidationException("SOURCE '${to.name}' cannot have upstream")
         if (from.kind == NodeKind.CONSUMER) throw OntologyValidationException("CONSUMER '${from.name}' cannot have downstream")
+        // validate both before inserting either so a rejected edge leaves no orphan node behind
+        if (!nodes.containsKey(from.key)) validateNode(from)
+        if (!nodes.containsKey(to.key)) validateNode(to)
         addNode(from)
         addNode(to)
         if (out[from.key]?.contains(to.key) == true) return null

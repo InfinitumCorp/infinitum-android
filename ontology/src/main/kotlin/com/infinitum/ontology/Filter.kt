@@ -102,17 +102,42 @@ sealed class Filter {
         }
 
         internal fun same(a: Any, b: Any): Boolean {
+            if ((a is Double && a.isNaN()) || (a is Float && a.isNaN())) return false
+            if ((b is Double && b.isNaN()) || (b is Float && b.isNaN())) return false
             if (a == b) return true
-            val x = numeric(a) ?: return false
-            val y = numeric(b) ?: return false
-            return x == y
+            return compareNumbers(a, b) == 0
         }
 
         internal fun compareValues(a: Any, b: Any): Int? {
             if (a is String && b is String) return a.compareTo(b)
-            val x = numeric(a) ?: return null
-            val y = numeric(b) ?: return null
-            return x.compareTo(y)
+            return compareNumbers(a, b)
+        }
+
+        /**
+         * Exact comparison of numeric values, or null if either is not numeric (or is NaN).
+         * Integral values are compared as Longs and Instants at full precision, so values
+         * above 2^53 or differing by less than a millisecond are not conflated.
+         */
+        private fun compareNumbers(a: Any, b: Any): Int? {
+            if (a is Instant || b is Instant) {
+                return if (a is Instant && b is Instant) a.compareTo(b) else null
+            }
+            val x = exact(a)
+            val y = exact(b)
+            if (x != null && y != null) return x.compareTo(y)
+            // Infinities (and NaN, which never compares equal) fall back to double ordering.
+            val dx = numeric(a) ?: return null
+            val dy = numeric(b) ?: return null
+            if (dx.isNaN() || dy.isNaN()) return null
+            return dx.compareTo(dy)
+        }
+
+        private fun exact(v: Any?): java.math.BigDecimal? = when (v) {
+            is Int -> java.math.BigDecimal(v)
+            is Long -> java.math.BigDecimal(v)
+            is Double -> if (v.isFinite()) java.math.BigDecimal(v) else null
+            is Float -> if (v.isFinite()) java.math.BigDecimal(v.toDouble()) else null
+            else -> null
         }
     }
 }

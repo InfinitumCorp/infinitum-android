@@ -71,6 +71,15 @@ class LineageGraphTest {
     }
 
     @Test
+    fun rejectedEdgeLeavesNoOrphanNode() {
+        val before = g.nodes()
+        val fresh = LineageNode.transform("fresh_step")
+        assertThrows(OntologyValidationException::class.java) { g.addEdge(fresh, LineageNode.objectType("Nope"), "x") }
+        assertEquals(before, g.nodes())
+        assertTrue(!g.contains(fresh))
+    }
+
+    @Test
     fun edgesCarryAuditTimestampAndActor() {
         val e = g.edges().first { it.to == size }
         assertEquals(Instant.ofEpochMilli(1_800_000_000_000), e.recordedAt)

@@ -13,14 +13,19 @@ internal object Json {
 
     class ParseException(message: String) : IllegalArgumentException(message)
 
-    fun write(value: Any?): String = StringBuilder().also { write(it, value) }.toString()
+    fun write(value: Any?): String = StringBuilder().also { write(it, value, 0) }.toString()
 
-    private fun write(sb: StringBuilder, v: Any?) {
+    private fun write(sb: StringBuilder, v: Any?, depth: Int) {
+        require(depth <= MAX_DEPTH) { "nesting too deep (cyclic structure?)" }
         when (v) {
             null -> sb.append("null")
             is String -> writeString(sb, v)
             is Boolean -> sb.append(v)
-            is Int, is Long -> sb.append(v)
+            is Int, is Long, is Short, is Byte -> sb.append(v)
+            is Float -> {
+                require(v.isFinite()) { "non-finite number cannot be written" }
+                sb.append(v)
+            }
             is Double -> {
                 require(v.isFinite()) { "non-finite number cannot be written" }
                 sb.append(v)
@@ -31,9 +36,10 @@ internal object Json {
                 for ((k, x) in v) {
                     if (!first) sb.append(',')
                     first = false
-                    writeString(sb, k as String)
+                    require(k is String) { "object keys must be strings, got ${k?.let { it::class.simpleName }}" }
+                    writeString(sb, k)
                     sb.append(':')
-                    write(sb, x)
+                    write(sb, x, depth + 1)
                 }
                 sb.append('}')
             }
@@ -41,7 +47,7 @@ internal object Json {
                 sb.append('[')
                 v.forEachIndexed { i, x ->
                     if (i > 0) sb.append(',')
-                    write(sb, x)
+                    write(sb, x, depth + 1)
                 }
                 sb.append(']')
             }
@@ -167,7 +173,9 @@ internal object Json {
                             't' -> sb.append('\t')
                             'u' -> {
                                 if (i + 4 > s.length) fail("bad unicode escape")
-                                val code = s.substring(i, i + 4).toIntOrNull(16) ?: fail("bad unicode escape")
+                                val hex = s.substring(i, i + 4)
+                                if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) fail("bad unicode escape")
+                                val code = hex.toInt(16)
                                 sb.append(code.toChar())
                                 i += 4
                             }
