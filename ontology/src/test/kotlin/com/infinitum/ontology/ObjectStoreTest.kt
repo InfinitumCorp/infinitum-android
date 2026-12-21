@@ -165,4 +165,16 @@ class ObjectStoreTest {
         assertEquals(listOf("owns" to "d2"), s.links().map { it.linkTypeId to it.targetKey })
         assertEquals(listOf("d2"), s.neighbours("User", "u1").map { it.obj.key })
     }
+
+    @Test
+    fun returnedObjectsCannotMutateStoredState() {
+        val src = linkedMapOf<String, Any?>("userId" to "m1", "age" to 5L)
+        val stored = s.upsert("User", src)
+        src["age"] = 99L
+        @Suppress("UNCHECKED_CAST")
+        val props = s.get("User", "m1")!!.properties as MutableMap<String, Any?>
+        assertThrows(UnsupportedOperationException::class.java) { props["age"] = 1L }
+        assertEquals(5L, stored.properties["age"])
+        assertEquals(5L, s.get("User", "m1")!!.properties["age"])
+    }
 }
