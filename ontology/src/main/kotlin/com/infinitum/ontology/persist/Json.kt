@@ -21,7 +21,11 @@ internal object Json {
             null -> sb.append("null")
             is String -> writeString(sb, v)
             is Boolean -> sb.append(v)
-            is Int, is Long -> sb.append(v)
+            is Int, is Long, is Short, is Byte -> sb.append(v)
+            is Float -> {
+                require(v.isFinite()) { "non-finite number cannot be written" }
+                sb.append(v)
+            }
             is Double -> {
                 require(v.isFinite()) { "non-finite number cannot be written" }
                 sb.append(v)

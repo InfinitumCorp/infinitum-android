@@ -44,4 +44,12 @@ class JsonTest {
         repeat(Json.MAX_DEPTH) { ok = listOf(ok) }
         assertEquals(ok, Json.parse(Json.write(ok)))
     }
+
+    @Test
+    fun writesShortByteAndFloatNumbers() {
+        assertEquals("[3,-4,1.5]", Json.write(listOf(3.toShort(), (-4).toByte(), 1.5f)))
+        assertEquals("0.1", Json.write(0.1f))
+        assertThrows(IllegalArgumentException::class.java) { Json.write(Float.NaN) }
+        assertThrows(IllegalArgumentException::class.java) { Json.write(Float.POSITIVE_INFINITY) }
+    }
 }
