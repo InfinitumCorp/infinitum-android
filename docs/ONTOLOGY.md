@@ -114,9 +114,56 @@ Declarative actions bound to objects with ABAC/RBAC policy validation, dry-run c
   `toJson()`/`AuditLog.fromJson()` round-trip and refuse any altered, dropped or reordered entry.
   Pin `head()` elsewhere to also detect truncation of the newest entries.
 
+### Query and indexing engine (`query/QueryEngine.kt`)
+- `QueryEngine(executor: ActionExecutor, metrics: GovernedMetricRegistry)` is the read/query surface
+  over the store, built for people and AI agents. Every method is policy-aware: the caller must be
+  allowed to read the type (`SecurityException` otherwise), rows outside the caller's `RowRule` scope
+  are invisible, restricted columns are masked, and nothing derived from a hidden column is returned.
+- `search(principal, typeId, filter?, orderBy = [SortKey(property, descending)], limit?, offset = 0)`:
+  filtered object search (the typed `Filter` from `Filter.kt`, validated against the type), multi-key
+  sorting (nulls first ascending / last descending, numeric values compared exactly), and paging.
+  `limit` is 1..1000, `offset >= 0`. Filters and sorts on hidden columns are refused; rows come back
+  masked.
+- `getObject(principal, typeId, key)`: one masked object, or null when missing or out of scope.
+- `neighbours(principal, typeId, key, linkTypeId?, direction = BOTH)`: one-hop links, filtered to
+  neighbours the caller may see. An invisible or missing origin returns an empty list.
+- `traverse(principal, typeId, key, maxDepth, linkTypeId?, direction = BOTH, targetType?)`:
+  breadth-first multi-hop reachability with a depth limit (1..16). Each reached object appears once
+  with its shortest route as a `TraversalPath` (`nodes`, `linkTypes`, masked `target`, `depth`),
+  sorted by depth, type and key. Cycles and self-links never loop; traversal never walks through or
+  returns an invisible object. `targetType` restricts what is reported, not what is traversed.
+- `findPaths(principal, from: ObjectRef, to: ObjectRef, maxDepth, linkTypeId?, direction = BOTH,
+  maxPaths = 16)`: all simple paths (no repeated object) between two objects, capped at
+  `maxPaths` (1..64), in link insertion order. No zero-hop path is returned.
+- `aggregate(principal, metricId, groupBy = [])`: a governed metric over the rows the caller may see
+  only (`GovernedMetricRegistry.evaluateScoped`), with the metric's own filter and the usual
+  multi-key group-by. The metric's property, filter fields and group-by fields must all be readable
+  columns, or the call is refused. A caller whose row scope is empty gets an empty grouping (or one
+  zero row when there is no group-by).
+
+### Agent tool surface (`agent/AgentToolSurface.kt`)
+MCP-style tools for AI agents over `QueryEngine`, `ActionExecutor`, the metric registry and (optionally) the
+lineage graph. The Android app has no HTTP server, so the surface is transport-neutral: `tools()` returns
+descriptors (name, description, JSON-Schema), `call`/`callJson` runs one tool, and `handleRpc` speaks
+JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`), so any host (a service, a local bridge, an MCP
+server) can expose it unchanged.
+
+Tools: `ontology_describe` (catalogue of what the caller may use), `ontology_search`, `ontology_get`,
+`ontology_neighbours`, `ontology_traverse`, `ontology_paths`, `ontology_aggregate` (governed metric, never
+recomputed by the agent), `ontology_action_run` and `ontology_lineage` (downstream impact or upstream provenance).
+Filters are JSON: `{"op":"and","parts":[{"op":"gte","property":"points","value":5},{"op":"eq","property":"status","value":"open"}]}`
+(ops: eq ne gt gte lt lte in isNull and or not; nested at most 16 deep).
+
+Safety rules: the `Principal` comes from the host, never from the request (extra arguments such as
+`principal` are rejected); every call goes through the same RBAC/ABAC/column checks and audit log as in-process
+code; `ontology_action_run` is a dry run unless `dryRun:false` is passed; plans and the catalogue omit columns,
+types and lineage the caller cannot read; requests are capped at 256 KiB; failures are `{"error":{"code":
+"invalid"|"denied"|"internal","message":..}}` with no stack traces. Timestamps are epoch milliseconds.
+
 ### Tests
 `ontology/src/test/kotlin`: `OntologyValidationTest`, `ObjectStoreTest`, `metric/GovernedMetricTest`,
-`persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest` (plus the earlier registry, link and metric tests).
+`persist/OntologyPersistenceTest`, `persist/JsonTest`, `lineage/LineageGraphTest`, `action/ActionExecutorTest`,
+`query/QueryEngineTest` (plus the earlier registry, link and metric tests).
 `app/src/test/.../OntologyEncryptedStorageTest` covers the encrypted round trip. Gradle: `./gradlew :ontology:test`
 and `:app:testDebugUnitTest` (JUnit 4).
 
@@ -124,4 +171,5 @@ and `:app:testDebugUnitTest` (JUnit 4).
 Register new types with `registerObjectType`; to evolve a type, register the next version with added
 optional properties only. Register links after both end types exist.
 Add a governed action by registering an `ActionType` and a `TypePolicy` for its object type (types
-without a policy are unreachable through `ActionExecutor`).
+without a policy are unreachable through `ActionExecutor`). Query it through `QueryEngine`; an AI
+agent is just a `Principal`, so give it the roles and attributes it should have and nothing else.

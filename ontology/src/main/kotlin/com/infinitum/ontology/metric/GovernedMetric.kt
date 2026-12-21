@@ -81,14 +81,37 @@ class GovernedMetricRegistry(private val ontology: Ontology) {
     /** Evaluates [metricId] over [store], grouped by [groupBy] properties of the metric's type. */
     fun evaluate(store: ObjectStore, metricId: String, groupBy: List<String> = emptyList()): MetricResult {
         val metric = get(metricId) ?: throw OntologyValidationException("Unknown metric '$metricId'")
+        return evaluateRows(metric, store.all(metric.objectType), groupBy)
+    }
+
+    /**
+     * Evaluates [metricId] over [rows] only: a caller-scoped subset of the metric's type
+     * (for example the rows one principal may see). The metric's own filter, group-by checks
+     * and aggregation are exactly those of [evaluate]; a row of another type is refused.
+     */
+    fun evaluateScoped(
+        metricId: String,
+        groupBy: List<String> = emptyList(),
+        rows: List<OntologyObject>,
+    ): MetricResult {
+        val metric = get(metricId) ?: throw OntologyValidationException("Unknown metric '$metricId'")
+        for (r in rows) {
+            if (r.typeId != metric.objectType) {
+                throw OntologyValidationException("Row '${r.typeId}:${r.key}' is not a '${metric.objectType}'")
+            }
+        }
+        return evaluateRows(metric, rows, groupBy)
+    }
+
+    private fun evaluateRows(metric: GovernedMetric, candidates: List<OntologyObject>, groupBy: List<String>): MetricResult {
         val type = ontology.getObjectType(metric.objectType)
-            ?: throw OntologyValidationException("Metric '$metricId' refers to removed type '${metric.objectType}'")
+            ?: throw OntologyValidationException("Metric '${metric.id}' refers to removed type '${metric.objectType}'")
         if (groupBy.toSet().size != groupBy.size) {
             throw OntologyValidationException("Duplicate group-by properties $groupBy")
         }
         groupBy.forEach { Filter.checkProperty(type, it) }
 
-        val matching = store.all(metric.objectType).filter { metric.filter?.matches(it) ?: true }
+        val matching = candidates.filter { metric.filter?.matches(it) ?: true }
         // Keyed by canonical value so Int 1 / Long 1 / Double 1.0 share one group; the row
         // reports the first value seen for the group.
         val groups = LinkedHashMap<List<Any?>, Pair<List<Any?>, MutableList<OntologyObject>>>()
