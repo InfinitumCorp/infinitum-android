@@ -137,6 +137,25 @@ class ObjectStoreTest {
     }
 
     @Test
+    fun sameTypeDirectedLinkRespectsDirection() {
+        o.registerLinkType(LinkType("manages", "User", "User", Cardinality.ONE_TO_MANY))
+        s.link("manages", "u1", "u2")
+
+        val fromBoss = s.neighbours("User", "u1", Direction.OUTGOING, "manages").single()
+        assertEquals("u2", fromBoss.obj.key)
+        assertTrue(fromBoss.outgoing)
+        assertTrue(s.neighbours("User", "u1", Direction.INCOMING, "manages").isEmpty())
+
+        val fromReport = s.neighbours("User", "u2", Direction.INCOMING, "manages").single()
+        assertEquals("u1", fromReport.obj.key)
+        assertFalse(fromReport.outgoing)
+        assertTrue(s.neighbours("User", "u2", Direction.OUTGOING, "manages").isEmpty())
+
+        assertTrue(s.delete("User", "u2"))
+        assertTrue(s.links().isEmpty())
+    }
+
+    @Test
     fun deleteRemovesTouchingLinks() {
         s.link("owns", "u1", "d1")
         s.link("shares", "u2", "d1")
