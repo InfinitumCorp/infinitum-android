@@ -153,4 +153,17 @@ class GovernedMetricTest {
         assertEquals(listOf("r2"), s.all("Record").filter(Filter.Eq("sizeBytes", 300)::matches).map { it.key })
         assertEquals(4, s.all("Record").filter(Filter.Ne("kind", "audio")::matches).size)
     }
+
+    @Test
+    fun scopedEvaluationAppliesMetricFilterToCallerRowsOnly() {
+        m.register(GovernedMetric("enc_bytes", "Record", Aggregation.SUM, "sizeBytes", Filter.Eq("encrypted", true)))
+        val visible = s.all("Record").filter { it.key in setOf("r1", "r3", "r5") }
+        // r3 is unencrypted so the metric filter drops it; r2/r4 are outside the caller's scope
+        val r = m.evaluateScoped("enc_bytes", emptyList(), visible)
+        assertEquals(800.0, r.rows.single().value!!, 0.0)
+        assertEquals(2, r.rows.single().count)
+        assertEquals(6100.0 - 5000.0, m.evaluate(s, "enc_bytes").rows.single().value!!, 0.0)
+        assertThrows(OntologyValidationException::class.java) { m.evaluateScoped("nope", emptyList(), visible) }
+        assertThrows(OntologyValidationException::class.java) { m.evaluateScoped("enc_bytes", listOf("kind", "kind"), visible) }
+    }
 }
