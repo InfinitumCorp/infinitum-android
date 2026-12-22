@@ -417,4 +417,19 @@ class QueryEngineTest {
         assertEquals(full, scoped)
         assertFalse(scoped.rows.isEmpty())
     }
+
+    @Test
+    fun findPathsReturnsSimplePathsOnlyAndNoZeroHopPath() {
+        val k1 = ObjectRef("Task", "k1")
+        // k1 -> k2 -> k3 -> k4 -> k1 is a cycle; a path from k1 to itself is never reported
+        assertTrue(q.findPaths(admin, k1, k1, maxDepth = 5, linkTypeId = "dependsOn", direction = Direction.OUTGOING).isEmpty())
+        val paths = q.findPaths(admin, k1, ObjectRef("Task", "k4"), maxDepth = 5, linkTypeId = "dependsOn", direction = Direction.OUTGOING)
+        assertTrue(paths.isNotEmpty())
+        for (p in paths) {
+            assertEquals(p.nodes.size, p.nodes.toSet().size)
+            assertEquals(k1, p.origin)
+            assertEquals(ObjectRef("Task", "k4"), p.end)
+            assertEquals(p.nodes.size - 1, p.depth)
+        }
+    }
 }
