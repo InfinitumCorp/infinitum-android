@@ -432,4 +432,27 @@ class QueryEngineTest {
             assertEquals(p.nodes.size - 1, p.depth)
         }
     }
+
+    @Test
+    fun pagesTileTheFullResultWithoutGapsOrOverlap() {
+        val order = listOf(SortKey("points", descending = true), SortKey("region"))
+        val full = keys(q.search(admin, "Task", orderBy = order))
+        for (size in 1..full.size + 1) {
+            val stitched = mutableListOf<String>()
+            var off = 0
+            while (true) {
+                val page = keys(q.search(admin, "Task", orderBy = order, limit = size, offset = off))
+                if (page.isEmpty()) break
+                assertTrue(page.size <= size)
+                stitched += page
+                off += size
+            }
+            assertEquals("page size $size", full, stitched)
+        }
+        // scoped caller: pages only ever contain rows that caller may see
+        val aliceAll = keys(q.search(alice, "Task", orderBy = order))
+        val alicePaged = (0 until aliceAll.size).flatMap { keys(q.search(alice, "Task", orderBy = order, limit = 1, offset = it)) }
+        assertEquals(aliceAll, alicePaged)
+        assertFalse("k3" in alicePaged)
+    }
 }
