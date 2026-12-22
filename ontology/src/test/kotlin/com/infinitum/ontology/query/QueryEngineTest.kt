@@ -455,4 +455,17 @@ class QueryEngineTest {
         assertEquals(aliceAll, alicePaged)
         assertFalse("k3" in alicePaged)
     }
+
+    @Test
+    fun traverseHonoursDirectionAndNeverReportsRootInCycle() {
+        val out = q.traverse(admin, "Task", "k1", maxDepth = 4, linkTypeId = "dependsOn", direction = Direction.OUTGOING)
+        assertEquals(listOf("k2", "k3", "k4"), out.map { it.end.key })
+        assertEquals(listOf(1, 1, 2), out.map { it.depth })
+        assertFalse(out.any { it.end.key == "k1" })
+
+        val inc = q.traverse(admin, "Task", "k1", maxDepth = 4, linkTypeId = "dependsOn", direction = Direction.INCOMING)
+        assertEquals(listOf("k4", "k3", "k2"), inc.map { it.end.key })
+        assertEquals(listOf(1, 2, 3), inc.map { it.depth })
+        assertTrue(inc.all { it.linkTypes.all { l -> l == "dependsOn" } })
+    }
 }
