@@ -468,4 +468,14 @@ class QueryEngineTest {
         assertEquals(listOf(1, 2, 3), inc.map { it.depth })
         assertTrue(inc.all { it.linkTypes.all { l -> l == "dependsOn" } })
     }
+
+    @Test
+    fun traverseResultsAreSortedAndDepthOneMatchesNeighbourSet() {
+        val all = q.traverse(admin, "Task", "k1", maxDepth = 4)
+        assertEquals(all.sortedWith(compareBy({ it.depth }, { it.end.typeId }, { it.end.key })), all)
+        assertEquals(all.map { it.end }.toSet().size, all.size) // one shortest path per object
+        val d1 = q.traverse(admin, "Task", "k1", maxDepth = 1)
+        assertTrue(d1.all { it.depth == 1 })
+        assertEquals(d1.map { it.end }.toSet(), all.filter { it.depth == 1 }.map { it.end }.toSet())
+    }
 }
