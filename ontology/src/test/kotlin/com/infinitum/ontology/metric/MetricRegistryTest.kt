@@ -22,4 +22,16 @@ class MetricRegistryTest {
         assertEquals("Active Devices Count", fetched?.name)
         assertEquals("device", fetched?.targetObjectType)
     }
+
+    @Test
+    fun testUnknownIdIsNullAndReRegisterReplaces() {
+        assertNull(MetricRegistry.getMetric("no_such_metric_xyz"))
+        val v1 = MetricDefinition("replace_me", "A", "d", "device", "COUNT(device)")
+        MetricRegistry.registerMetric(v1)
+        MetricRegistry.registerMetric(v1.copy(name = "B", version = 2))
+        val got = MetricRegistry.getMetric("replace_me")
+        assertEquals("B", got?.name)
+        assertEquals(2, got?.version)
+        assertEquals(1, MetricRegistry.getAllMetrics().count { it.id == "replace_me" })
+    }
 }
