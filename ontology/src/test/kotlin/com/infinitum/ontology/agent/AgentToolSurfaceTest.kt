@@ -361,6 +361,22 @@ class AgentToolSurfaceTest {
     }
 
     @Test
+    fun rpcIdsAreEchoedOnlyWhenStringOrIntegerAndToolErrorsAreStructured() {
+        assertEquals("abc", rpc(alice, """{"jsonrpc":"2.0","id":"abc","method":"initialize"}""")["id"])
+        assertNull(rpc(alice, """{"jsonrpc":"2.0","id":{"x":1},"method":"initialize"}""")["id"])
+        assertNull(rpc(alice, """{"jsonrpc":"2.0","id":[1],"method":"initialize"}""")["id"])
+        val (e1, b1) = run(alice, "no_such_tool", "{}")
+        assertTrue(e1)
+        assertEquals("invalid", err(b1))
+        val (e2, b2) = run(alice, "ontology_describe", "[1]")
+        assertTrue(e2)
+        assertEquals("invalid", err(b2))
+        val (e3, b3) = run(alice, "ontology_describe", "{")
+        assertTrue(e3)
+        assertEquals("invalid", err(b3))
+    }
+
+    @Test
     fun rpcRejectsOversizeRequestAndForgedPrincipal() {
         val big = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"pad\":\"" +
             "x".repeat(AgentToolSurface.MAX_REQUEST_CHARS) + "\"}"
