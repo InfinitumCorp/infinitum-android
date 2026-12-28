@@ -120,7 +120,10 @@ sealed class Filter {
          */
         private fun compareNumbers(a: Any, b: Any): Int? {
             if (a is Instant || b is Instant) {
-                return if (a is Instant && b is Instant) a.compareTo(b) else null
+                // TIMESTAMP accepts epoch-millis Longs as well as Instants; compare them as instants.
+                val x = asInstant(a) ?: return null
+                val y = asInstant(b) ?: return null
+                return x.compareTo(y)
             }
             val x = exact(a)
             val y = exact(b)
@@ -130,6 +133,13 @@ sealed class Filter {
             val dy = numeric(b) ?: return null
             if (dx.isNaN() || dy.isNaN()) return null
             return dx.compareTo(dy)
+        }
+
+        private fun asInstant(v: Any): Instant? = when (v) {
+            is Instant -> v
+            is Long -> Instant.ofEpochMilli(v)
+            is Int -> Instant.ofEpochMilli(v.toLong())
+            else -> null
         }
 
         private fun exact(v: Any?): java.math.BigDecimal? = when (v) {
